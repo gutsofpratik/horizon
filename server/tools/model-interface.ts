@@ -30,7 +30,7 @@ const profiles:Record<string,string[]>={
  computer:['computer_screenshot','computer_click','computer_type','computer_key','computer_scroll','computer_drag','computer_windows','computer_ocu_list_apps','computer_ocu_get_app_state'],
  shell:['terminal_session','terminal_resize','terminal_run','terminal_read','terminal_stdin','terminal_cancel','shell_script','shell_environment'],
  file:['files_list','directory_create','directory_list','files_read','files_write','files_patch','files_search','files_versions','files_compare_versions','files_revert','tool_output_read'],
- git:['git_status','git_diff','git_log'],web:['web_search','web_fetch'],
+ git:['git_status','git_diff','git_log'],web:['web_search','web_fetch','web_search_documents'],
  python:['python_session'],data:['data_read_csv','data_read_json','data_filter','data_aggregate'],
  memory:['memory_save','memory_search','memory_read','memory_update'],
  schedule:['clock_now','schedule_create','schedule_list','schedule_update','schedule_delete'],
