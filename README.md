@@ -35,7 +35,13 @@ An AI workspace for creating files, building software, researching ideas and get
 
 Horizon brings conversations, editable artifacts, Office and PDF files, browser interaction, a real terminal, computer tools, reusable skills, agents and automations into one workspace. Work stays visible through previews, generated files, task progress and approval requests.
 
-[All releases](https://github.com/gutsofpratik/horizon/releases) · [Model recommendations and benchmarks](https://github.com/gutsofpratik/Horizon-Models) · [Skills library](https://github.com/gutsofpratik/Horizon-Skills) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
+[All releases](https://github.com/gutsofpratik/horizon/releases) · [Models, skills, and tools](#horizon-companion-projects) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
+
+## Horizon companion projects
+
+- **Horizon Models.** Find model recommendations for local chat, reasoning, and coding, including options such as Qwen3.5 and gpt-oss. The catalog points to upstream downloads and explains runtime compatibility and estimated RAM and VRAM needs. In Horizon, select a local model or connect a provider under **Settings → Models**. [Horizon Models](https://github.com/gutsofpratik/Horizon-Models)
+- **Horizon Skills.** Browse installable workflow instructions for software, documents, research, and other tasks. The repository includes a searchable catalog, downloadable packages, and upstream license notices. [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills)
+- **Horizon Tools.** The first planned standalone package for Horizon’s built-in tools will use the Model Context Protocol (MCP) for use in compatible clients. The public v1.0.0 prerelease contains the project README. Tool implementations and the MCP server are planned for a later update. [Horizon Tools](https://github.com/gutsofpratik/Horizon-Tools) · [v1.0.0 prerelease](https://github.com/gutsofpratik/Horizon-Tools/releases/tag/v1.0.0)
 
 ## Install Horizon
 

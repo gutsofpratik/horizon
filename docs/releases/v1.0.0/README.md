@@ -14,6 +14,12 @@ This release contains the Horizon v1.0.0 source code. **Windows, macOS, and Linu
 
 [Runtime integrations and tool catalog](https://github.com/gutsofpratik/horizon/blob/v1.0.0/docs/HORIZON_RUNTIME_INTEGRATIONS.md) · [Full changes since v0.3.3](https://github.com/gutsofpratik/horizon/compare/v0.3.3...v1.0.0)
 
+## Horizon companion projects
+
+- **Horizon Models.** Find model recommendations for local chat, reasoning, and coding, including options such as Qwen3.5 and gpt-oss. The catalog points to upstream downloads and explains runtime compatibility and estimated RAM and VRAM needs. In Horizon, select a local model or connect a provider under **Settings → Models**. [Horizon Models](https://github.com/gutsofpratik/Horizon-Models)
+- **Horizon Skills.** Browse installable workflow instructions for software, documents, research, and other tasks. The repository includes a searchable catalog, downloadable packages, and upstream license notices. [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills)
+- **Horizon Tools.** The first planned standalone package for Horizon’s built-in tools will use the Model Context Protocol (MCP) for use in compatible clients. The public v1.0.0 prerelease contains the project README. Tool implementations and the MCP server are planned for a later update. [Horizon Tools](https://github.com/gutsofpratik/Horizon-Tools) · [v1.0.0 prerelease](https://github.com/gutsofpratik/Horizon-Tools/releases/tag/v1.0.0)
+
 ## Source downloads
 
 - [Source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-source.zip)
