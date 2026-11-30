@@ -1,5 +1,7 @@
 # Horizon
 
+**Horizon v1.0.0** · [Source downloads](#horizon-v100-source) · [Latest desktop build (v0.3.3)](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
+
 ## Chat, Work and Code workspaces
 
 Use the sidebar workspace selector for conversation and tutoring, knowledge-work deliverables, or repository-focused coding. Each conversation keeps its workspace and guidance style. Adaptive guidance, direct answers and step-by-step tutoring are selectable. Work opens files; Code opens terminal and files, with ecosystem-specific project checks. Permissions and execution-environment requirements still apply.
@@ -14,18 +16,26 @@ Model setup and voice settings share their model-library controls across edition
 
 Browser model paths refer to files on the authenticated Horizon host. Native desktop editions use operating-system file dialogs. Browser terminal and computer panels require an explicitly configured execution environment; opening the web app does not grant control of the visitor's computer. macOS retains its native adapters and system permissions. Linux Wayland control uses the Remote Desktop portal and a user-approved PipeWire stream.
 
-Run `npm run typecheck`, `npm run lint`, and `npm run test:platform-ui` to check source changes. No new installer, setup package, release tag, or binary is published by this source update. Existing releases remain separate from this commit. Native macOS runtime behavior must be checked on macOS; shared source checks do not establish complete OS feature parity.
+Run `npm run typecheck`, `npm run lint`, and `npm run test:platform-ui` to check source changes. Native macOS runtime behavior must be checked on macOS; shared source checks do not establish complete OS feature parity.
 
 
 An AI workspace for creating files, building software, researching ideas and getting work done—with local models or a provider you choose.
 
 Horizon brings conversations, editable artifacts, Office and PDF files, browser interaction, a real terminal, computer tools, reusable skills, agents and automations into one workspace. Work stays visible through previews, generated files, task progress and approval requests.
 
-[Download releases](https://github.com/gutsofpratik/Horizon/releases/latest) · [Model recommendations and benchmarks](https://github.com/gutsofpratik/Horizon-Models) · [Skills library](https://github.com/gutsofpratik/Horizon-Skills) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
+[All releases](https://github.com/gutsofpratik/horizon/releases) · [Model recommendations and benchmarks](https://github.com/gutsofpratik/Horizon-Models) · [Skills library](https://github.com/gutsofpratik/Horizon-Skills) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
 
 ## Install Horizon
 
-### Download version 0.3.3
+### Horizon v1.0.0 source
+
+**Windows, macOS, and Linux builds are coming soon.**
+
+[Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-source.zip) · [Source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/SHA256SUMS.txt)
+
+### Latest desktop build · v0.3.3
+
+[View the v0.3.3 release](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
 
 | Platform | Installer | ZIP download |
 | --- | --- | --- |
@@ -34,9 +44,7 @@ Horizon brings conversations, editable artifacts, Office and PDF files, browser 
 | Linux x64, Ubuntu 24.04 baseline | [DEB package](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/Horizon-0.3.3-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/Horizon-0.3.3-linux-x64.AppImage) | [Portable ZIP](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/Horizon-0.3.3-linux-x64.zip) |
 | Source | [Horizon source ZIP](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/Horizon-0.3.3-source.zip) | [Horizon source tar.gz](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/Horizon-0.3.3-source.tar.gz) |
 
-The current source includes newer tool-routing, artifact revision, credential handling, and startup fixes. The existing 0.3.3 release downloads remain separate snapshots; this source update does not replace those installers.
-
-[SHA-256 checksums](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/SHA256SUMS.txt) cover the currently published downloads. Use the named Horizon source archives above for the packaged source snapshot; GitHub also automatically displays tag-generated “Source code” archives, which are separate from our uploaded assets.
+[SHA-256 checksums](https://github.com/gutsofpratik/Horizon/releases/download/v0.3.3/SHA256SUMS.txt) cover the v0.3.3 downloads.
 
 Choose the package for your operating system from the release assets. Models, subscriptions and GPU drivers are downloaded separately. Build success and live device verification are reported separately. Unsigned packages do not establish a verified publisher.
 
@@ -234,6 +242,8 @@ The pinned AionCore/aionrs backend and external-agent catalog are included behin
 - Keep your private data directory and credential vault together when backing up. Uninstalling the app does not intentionally delete user profiles or model files.
 
 ## Build from source
+
+Start with the [Horizon v1.0.0 source archives](#horizon-v100-source). For a prebuilt installation, use the [v0.3.3 desktop packages](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3).
 
 Prerequisites: Node.js 22.22 or newer and Rust/Cargo. Windows needs MSVC C++ build tools and WebView2; macOS needs Xcode command-line tools; Linux needs WebKitGTK 4.1/GTK 3 and the native libraries listed in the packaging workflow. A compatible Python base interpreter is needed for local runtime setup when not using the bundled release. CUDA requires a compatible NVIDIA driver. The engine build uses pinned upstream source and its Cargo lockfiles.
 
