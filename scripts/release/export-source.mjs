@@ -9,7 +9,7 @@ const obsolete=new Set([/* legacy training artifacts are omitted from binary pac
 async function copy(path){await cp(join(root,path),join(target,path),{recursive:true,filter:async file=>{const rel=relative(root,file).replaceAll('\\','/');if(rel.split('/').some(part=>ignored.has(part)||/^\.env(?:\..*)?$/i.test(part)&&part!=='.env.example'))return false;if((await lstat(file)).isSymbolicLink())throw new Error('Symlink excluded: '+rel);return !/\.(?:log|sqlite(?:-wal|-shm)?|pyc|exe|dll|gguf|safetensors|zip|pem|key|pfx|p12)$/i.test(rel);}});}
 for(const path of ['src','server','runtime','src-tauri','installer','desktop','packages','third-party','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','LICENSE','THIRD_PARTY_NOTICES.md','.dockerignore','.gitattributes'])await copy(path);
 await copy('scripts');
-await copy('.github/workflows');await copy('docs/inventory');await copy('docs/TOOL_CALLING_GUIDE.md');await copy('docs/superpowers/plans/openclaude-ecosystem-progress.json');await copy('public');
+await copy('.github/workflows');await copy('docs/inventory');await copy('docs/TOOL_CALLING_GUIDE.md');await copy('docs/HORIZON_RUNTIME_INTEGRATIONS.md');await copy('docs/superpowers/plans/openclaude-ecosystem-progress.json');await copy('public');
 // The public snapshot omits the private verification suite; its workflow runs builds.
 const quality=join(target,'.github/workflows/quality.yml');await writeFile(quality,(await readFile(quality,'utf8')).replace(/\n  suites:[\s\S]*?(?=\n  native-source:)/,'').replace('Source quality and contract checks','Source quality and build checks'));
 await mkdir(join(target,'docs/images'),{recursive:true});await cp(join(root,'docs/images'),join(target,'docs/images'),{recursive:true});

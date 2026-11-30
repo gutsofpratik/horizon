@@ -1,6 +1,6 @@
 services:
   worker-image:
-    image: claude-local-worker:0.1
+    image: horizon-worker:0.2
     build:
       context: ..
       dockerfile: runtime/Dockerfile

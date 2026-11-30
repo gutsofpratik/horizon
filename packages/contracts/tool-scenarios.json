@@ -2367,6 +2367,191 @@
       "evidence_kind": "code-contract"
     },
     {
+      "name": "document_genoffice_create",
+      "schema_hash": "93672f8b53e97585f8a82a132255b37df85be841253bc07f5b55b69f2a9a669d",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_formats",
+      "schema_hash": "25c7d85c859a6f78f6f4e83edf2d3073645b7c71d2832348387882a6833b1834",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_info",
+      "schema_hash": "a8d9f850d84cdf8a6bb24709b33894ba0cc287d1f40b17d2685515d05d809b46",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_extract",
+      "schema_hash": "a8d9f850d84cdf8a6bb24709b33894ba0cc287d1f40b17d2685515d05d809b46",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_read",
+      "schema_hash": "b97cf20a052cb9b8b27b9d41af0ad531ba9fd431488368d4acf86121caec58de",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_edit",
+      "schema_hash": "8d8777d52d54803bae002cc40cf2e8cc1bec11b2971df53e7044aaddf4b54170",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_check",
+      "schema_hash": "a8d9f850d84cdf8a6bb24709b33894ba0cc287d1f40b17d2685515d05d809b46",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_compare",
+      "schema_hash": "0c1e6fd776b1b2a5c7d354e4eb92be3a3292268b9ca817a68f4e2e7f83db7f39",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_convert",
+      "schema_hash": "503bf6fd01d6b304ef07f2c1538e94eda6e3526f3eb9e651a5b65b67057c986f",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_merge",
+      "schema_hash": "15a43b00c15ef7cb5f68a10d8fce4dc17154c74a146309a5781fe7f43400963d",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_render",
+      "schema_hash": "8cead822868ecbe1c91e67e6113dae003897c5b2b81bbfe3d7797b3b299394f5",
+      "disposition": "unverified"
+    },
+    {
+      "name": "document_genoffice_guide",
+      "schema_hash": "5ac83262ba0dddb6932db412f961aad7f5cc447705ed1b802cf0fae237d435ca",
+      "disposition": "unverified"
+    },
+    {
+      "name": "pdf_genoffice_read",
+      "schema_hash": "d4bee329a16d17336740c5eccb8ce9249380eacfc272ed2c50f9ba3c31667a40",
+      "disposition": "unverified"
+    },
+    {
+      "name": "pdf_genoffice_form_fields",
+      "schema_hash": "a8d9f850d84cdf8a6bb24709b33894ba0cc287d1f40b17d2685515d05d809b46",
+      "disposition": "unverified"
+    },
+    {
+      "name": "pdf_genoffice_edit",
+      "schema_hash": "534954be47d0b27231dba2b500f341e5ced4f7c7d670247ebd0fcecb21d755e6",
+      "disposition": "unverified"
+    },
+    {
+      "name": "pdf_genoffice_pages",
+      "schema_hash": "f1cee8874ee88888b5be1a5ea36dc7ebb3f22355954f4bbfb1af3894a2ff294e",
+      "disposition": "unverified"
+    },
+    {
+      "name": "spreadsheet_genoffice_create",
+      "schema_hash": "be71be6b5919c569ea9ff858b35c939047102c326860eb5a26b176fd712d3592",
+      "disposition": "unverified"
+    },
+    {
+      "name": "spreadsheet_genoffice_inspect",
+      "schema_hash": "c9fcc91e43624c3941efbbe861ea3a6bd0cdb736003879994d431f62a2e6094a",
+      "disposition": "unverified"
+    },
+    {
+      "name": "spreadsheet_genoffice_edit",
+      "schema_hash": "8e0388f3ac25a1d44961fde4c0a2fe39ec40cdb8086b7a3817e750ca8f9e3ba9",
+      "disposition": "unverified"
+    },
+    {
+      "name": "spreadsheet_genoffice_check",
+      "schema_hash": "a8d9f850d84cdf8a6bb24709b33894ba0cc287d1f40b17d2685515d05d809b46",
+      "disposition": "unverified"
+    },
+    {
+      "name": "spreadsheet_genoffice_links",
+      "schema_hash": "69ac8655ac2c7ff38803174f17f17f89f9760fc5cc9cdc3e493824c9ba8b2d31",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_create",
+      "schema_hash": "a68455cafd5dd0a0ea47463b9007cee0f82c5f116d3de48ab10124daa6188815",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_read",
+      "schema_hash": "a2b57b0d7e838c16c6071322c5ae5ce1b39ef71ac8f517317173f5ef647291c6",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_edit",
+      "schema_hash": "03cfab20564c1c499278365d56fed2d5e5df63037304f097a3e6ccc26635e6d2",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_delete",
+      "schema_hash": "288e5c99dedb4b20565294a63057cc7e7539ae535f3cb0691d5c41aa1695c69e",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_replace",
+      "schema_hash": "7e86e032644be6f74f7fc401560180bd60e98a491db14657e88258d3d5eb02ba",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_check",
+      "schema_hash": "7a65b45c7c1cf076cb671a4a372cf061bb0cd907aaf5d3cc0d02ff54cc6985fd",
+      "disposition": "unverified"
+    },
+    {
+      "name": "slides_genoffice_audit",
+      "schema_hash": "bddff5463b16d50c043052692d55e595fdf40af69e9d7209f9232ce93f91dbb6",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_list_apps",
+      "schema_hash": "25c7d85c859a6f78f6f4e83edf2d3073645b7c71d2832348387882a6833b1834",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_get_app_state",
+      "schema_hash": "d723d222dec1f213e2588a271066cc5eeb99a7544d9bc241ddaa0a5b29cfd405",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_click",
+      "schema_hash": "68515c31e9b29799e5dbf313c13abef31aadf4b588a2e66a27b6c2571156d512",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_secondary_action",
+      "schema_hash": "c7db748ee93ee4127d04863588a1d43516c8d0ac9e512ab13bd6d59814cb6479",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_scroll",
+      "schema_hash": "480bc985c0773861cdccde2c898cea2e03b40d2633ddf6819bb8a16ddf386fb1",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_drag",
+      "schema_hash": "ee7638eee86d62d423fcaa96186349a662e34e941aad72ae593f6767a1441d2a",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_type",
+      "schema_hash": "6c76bd6aae4c38c693c07025f1164e1a033f614cfaa1524a82ab7a8ec02917fb",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_key",
+      "schema_hash": "3e5bbd2939d1931d70410cfa63866565d052479a12ce0b3739f849e369e6eadb",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_set_value",
+      "schema_hash": "02d4376ef3ff684748316966ae515fe10e6c3b214a9c353c4aa4b88ef6082eae",
+      "disposition": "unverified"
+    },
+    {
       "name": "shell_debug_start",
       "schema_hash": "dd1b4dfa7d789c5389ecdabfb19a7bd2b71ad76e0034ebd4632cec1878ea5d13",
       "disposition": "unverified",
@@ -3917,7 +4102,7 @@
     },
     {
       "name": "artifact",
-      "schema_hash": "5a76c7afa45033d3f421c2fc62d76342d4eb35bd9052a448f9bd299ac2d61a3b",
+      "schema_hash": "a7a0b4f502c014e839fa9c21484f5577aba04496e2ad591e9aa0216aec74f0fd",
       "disposition": "category",
       "evidence_kind": "code-contract",
       "fixtures": [
@@ -4005,7 +4190,7 @@
     },
     {
       "name": "computer",
-      "schema_hash": "1deb72330fb227b570793f8372ed2192c9b39148e33bd6c52b8da1098f52270c",
+      "schema_hash": "b3a14f71abbb937c136ff74501bc2751a372c3b217c40e0f27de79af1781dd34",
       "disposition": "category",
       "evidence_kind": "code-contract",
       "fixtures": [
@@ -4026,6 +4211,15 @@
         "computer_type",
         "computer_key",
         "computer_wait",
+        "computer_ocu_list_apps",
+        "computer_ocu_get_app_state",
+        "computer_ocu_click",
+        "computer_ocu_secondary_action",
+        "computer_ocu_scroll",
+        "computer_ocu_drag",
+        "computer_ocu_type",
+        "computer_ocu_key",
+        "computer_ocu_set_value",
         "computer_clipboard_read",
         "computer_clipboard_write",
         "computer_window_move",
@@ -4059,45 +4253,73 @@
     },
     {
       "name": "documents",
-      "schema_hash": "8c46bbd76df045dd8416a33f25d2f269e829f8fb979b737c6ddb5635a2f8d5cc",
+      "schema_hash": "579e8354ef40c77fe85e99b4966b326a97db38a4d9bc4c9dc2626a8267b64c3e",
       "disposition": "category",
       "members": [
         "document_extract",
         "document_inspect",
         "document_edit",
         "document_create",
+        "document_genoffice_create",
+        "document_genoffice_formats",
+        "document_genoffice_info",
+        "document_genoffice_extract",
+        "document_genoffice_read",
+        "document_genoffice_edit",
+        "document_genoffice_check",
+        "document_genoffice_compare",
+        "document_genoffice_convert",
+        "document_genoffice_merge",
+        "document_genoffice_render",
+        "document_genoffice_guide",
         "document_ocr",
         "document_to_markdown"
       ]
     },
     {
       "name": "pdf",
-      "schema_hash": "9fd5aec47ce4eb9029fe11f3dd92cc84c8ffda3b37259b6e206548261eb5483f",
+      "schema_hash": "3ce3015ffa7055f55c37c775b7a0821014e479c9220ef81ae61c69083bdf4606",
       "disposition": "category",
       "members": [
         "pdf_inspect",
-        "pdf_edit"
+        "pdf_edit",
+        "pdf_genoffice_read",
+        "pdf_genoffice_form_fields",
+        "pdf_genoffice_edit",
+        "pdf_genoffice_pages"
       ]
     },
     {
       "name": "sheets",
-      "schema_hash": "65021c127d97004cc7d1a8f70be23e469b64e80be9c8d14ba95458e64ea6c9fd",
+      "schema_hash": "06eb51101b1998af397e6b1017df68414911e0b805b7d382c92dd8824b5bee76",
       "disposition": "category",
       "members": [
         "spreadsheet_chart",
         "spreadsheet_inspect",
         "spreadsheet_edit",
-        "spreadsheet_create"
+        "spreadsheet_create",
+        "spreadsheet_genoffice_create",
+        "spreadsheet_genoffice_inspect",
+        "spreadsheet_genoffice_edit",
+        "spreadsheet_genoffice_check",
+        "spreadsheet_genoffice_links"
       ]
     },
     {
       "name": "slides",
-      "schema_hash": "02a87ca83004f6db0c10710e059ec2a7023a114fb2350a52a63240bd714c3fbb",
+      "schema_hash": "bdfbb52c3b1201395b5d5fdb65132b98053eac9c0adc32744d91dcd2339ce80d",
       "disposition": "category",
       "members": [
         "slides_inspect",
         "slides_edit",
-        "slides_create"
+        "slides_create",
+        "slides_genoffice_create",
+        "slides_genoffice_read",
+        "slides_genoffice_edit",
+        "slides_genoffice_delete",
+        "slides_genoffice_replace",
+        "slides_genoffice_check",
+        "slides_genoffice_audit"
       ]
     },
     {
