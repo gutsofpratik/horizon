@@ -27,7 +27,7 @@ export function taskToolProfile(request:string,mode?:string):string[]{
  if(mode==='plan')add('planning');if(mode==='goal')add('goal');
  const rules:[string,RegExp][]=[
  ['sheets',/\b(excel|xlsx|spreadsheet|balance\s*sheet|workbook)\b/i],['pdf',/\b(pdf|ocr|scanned document)\b/i],
- ['documents',/\b(docx|word document|word file|document|markdown conversion)\b/i],['slides',/\b(presentation|slides|pptx|powerpoint)\b/i],
+ ['documents',/\b(docx|word document|word file|document|genoffice|markdown conversion)\b/i],['slides',/\b(presentation|slides|pptx|powerpoint)\b/i],
  ['artifact',/\b(artifacts?|visuali[sz]e|visuali[sz]ation|roadmap|diagram|flowchart|html|svg|interactive|mockup|infographic)\b/i],
  ['code',/\b(code|coding|debug|repository|repo|implement|function|bug|compile|script|package|build app|lint|unit test|symbol|typescript|javascript|react|rust|refactor|refactoring|svelte|vue|angular|frontend|front.end)\b|\b(?:create|make|build|implement)\b.{0,70}\b(?:app|application|website|dashboard|software)\b/i],
  ['shell',/\b(terminal|shell|powershell|command|process|environment variable|mkdir)\b/i],['git',/\b(git|github|commit|branch|pull request)\b/i],

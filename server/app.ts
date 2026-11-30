@@ -59,7 +59,7 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   const supervisor=new ProcessSupervisor(join(options.dataDirectory,'processes','host'));await supervisor.recover();context.ephemeral.set('processSupervisor',supervisor);
   const access=registerHostAccess(app,context);
   app.decorate('context',context);
-  context.runtime=new SandboxManager(context);app.addHook('onClose',async()=>context.runtime!.close());
+  context.runtime=new SandboxManager(context);app.addHook('onListen',async()=>{void context.runtime!.health();});app.addHook('onClose',async()=>context.runtime!.close());
   const office=new OfficeRuntime(context);context.ephemeral.set('officeRuntime',office);app.addHook('onClose',async()=>office.close());
   const documents=new DocumentRuntime(context);context.ephemeral.set('documentRuntime',documents);app.addHook('onClose',async()=>documents.close());
   app.get('/api/runtime/readiness',async()=>({ready:office.ready&&documents.ready,office:office.snapshot(),pdf:documents.snapshot()}));

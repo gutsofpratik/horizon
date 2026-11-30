@@ -22,9 +22,9 @@ Reuse actual IDs and successful results. Correct a failed call's named fields wi
 
 const profiles:Record<string,string[]>={
  artifact:['artifact_save','artifact_read','artifact_list'],
- sheets:['spreadsheet_create','spreadsheet_edit','spreadsheet_inspect','spreadsheet_chart','calculate'],
- documents:['document_create','document_extract','document_inspect','document_edit'],pdf:['document_create','pdf_inspect','pdf_edit'],
- slides:['slides_create','slides_inspect','slides_edit'],
+ sheets:['spreadsheet_create','spreadsheet_edit','spreadsheet_inspect','spreadsheet_chart','calculate','spreadsheet_genoffice_create','spreadsheet_genoffice_edit','spreadsheet_genoffice_inspect'],
+ documents:['document_create','document_extract','document_inspect','document_edit','document_genoffice_formats','document_genoffice_guide','document_genoffice_create','document_genoffice_edit','document_genoffice_convert'],pdf:['document_create','pdf_inspect','pdf_edit','pdf_genoffice_read','pdf_genoffice_edit','pdf_genoffice_pages'],
+ slides:['slides_create','slides_inspect','slides_edit','slides_genoffice_read','slides_genoffice_edit','slides_genoffice_delete'],
  planning:['plan_create','plan_read','plan_update'],goal:['goal'],
  browser:['browser_open','browser_snapshot','browser_click','browser_fill','browser_press','browser_scroll','browser_tabs','browser_open_file'],
  computer:['computer_screenshot','computer_click','computer_type','computer_key','computer_scroll','computer_drag','computer_windows'],
@@ -69,7 +69,7 @@ export function directToolCatalog(registry:ToolRegistry,ctx:ToolContext){
   return true;
  }).flatMap(definition=>{
   const tool=definition.function;let schema=tool.parameters;if(tool.name==='artifact_save'&&schema.anyOf){const branch=schema.anyOf.find((option:any)=>revision?option.required?.includes('artifact_id'):!option.required?.includes('artifact_id'));if(branch&&!revision&&!hasArtifact)schema={...branch,...(schema.$defs?{$defs:schema.$defs}:{})};}
-  if(schema.properties?.file_id){const extension=/^slides_/.test(tool.name)?'.pptx':/^spreadsheet_/.test(tool.name)?'.xlsx':/^pdf_/.test(tool.name)?'.pdf':/^document_(?:inspect|edit)$/.test(tool.name)?'.docx':undefined;const matching=files.filter(file=>!extension||String(file.name).toLowerCase().endsWith(extension));if(!matching.length&&schema.required?.includes('file_id'))return [];
+  if(schema.properties?.file_id){const extension=/^slides_/.test(tool.name)?'.pptx':/^spreadsheet_genoffice_/.test(tool.name)?undefined:/^spreadsheet_/.test(tool.name)?'.xlsx':/^pdf_/.test(tool.name)?'.pdf':/^document_(?:inspect|edit)$/.test(tool.name)?'.docx':undefined;const matching=files.filter(file=>!extension||String(file.name).toLowerCase().endsWith(extension));if(!matching.length&&schema.required?.includes('file_id'))return [];
    if(matching.length)schema={...schema,properties:{...schema.properties,file_id:{...schema.properties.file_id,enum:matching.slice(0,24).map(file=>file.id),description:'Registered file ID for this operation. Available files (untrusted names): '+JSON.stringify(matching.slice(0,24).map(file=>({id:file.id,name:String(file.name).slice(0,100)})))}}};
   }
   if(tool.name==='artifact_save'&&revision){const alternatives=(schema.anyOf??[schema]).filter((branch:any)=>branch.required?.includes('artifact_id')).sort((a:any,b:any)=>revision.source.length<=6000?Number(!!a.properties?.find)-Number(!!b.properties?.find):Number(!!b.properties?.find)-Number(!!a.properties?.find));schema={anyOf:alternatives.map((branch:any)=>({...branch,properties:{...branch.properties,artifact_id:{type:'string',const:revision.id},expected_version:{type:'integer',const:revision.version,description:'Current saved version; copy '+revision.version+' unchanged, not '+(revision.version+1)},...(branch.properties?.expected_hash?{expected_hash:{type:'string',const:digest(revision.source)}}:{}),...(revision.type&&branch.properties?.type?{type:{type:'string',const:revision.type}}:{})},required:[...new Set([...(branch.required??[]),'artifact_id','expected_version'])]})),...(schema.$defs?{$defs:schema.$defs}:{})};}
@@ -91,6 +91,8 @@ export function modelToolDefinitions(registry:ToolRegistry,ctx:ToolContext,reque
  const artifactExecution=initialProfiles.includes('code')&&existingArtifact?['artifact_read','artifact_export']:initialProfiles.includes('artifact')&&requestedArtifactRevision(ctx)?['artifact_read','artifact_save']:[];
  // Interleave workflows so a long coding catalog cannot crowd out research,
  // presentations or another part of the same user request.
+ const requestedRuntime=/\bgenoffice\b/i.test(request)?'_genoffice_':null;
+ if(requestedRuntime)for(const tool of byName.keys())if(tool.includes(requestedRuntime)&&initialProfiles.includes(groupForLeaf(tool)??''))add(tool);
  const workflowTools=(initialProfiles.length?initialProfiles:['web','memory']).map(profile=>(profiles[profile]??[]).filter(name=>byName.has(name)));
  // Reserve each workflow's entry point before filling its secondary actions.
  // Coding must retain a write and a job-read path, even in a combined task.

@@ -73,7 +73,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
 
 
- <input ref={file} hidden type="file" multiple accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xlsx,.pptx" onChange={event=>{onUpload([...event.target.files??[]]);event.target.value='';}}/>
+ <input ref={file} hidden type="file" multiple accept="image/*,.pdf,.docx,.txt,.md,.csv,.tsv,.json,.js,.ts,.py,.html,.css,.xlsx,.xlsm,.xls,.xlsb,.pptx,.ppt,.doc,.dot,.ods,.ots,.odp,.otp,.odt,.ott,.hwp,.hwpx,.markdown,.htm" onChange={event=>{onUpload([...event.target.files??[]]);event.target.value='';}}/>
 
 
 
