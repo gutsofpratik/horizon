@@ -27,7 +27,7 @@ const profiles:Record<string,string[]>={
  slides:['slides_create','slides_inspect','slides_edit','slides_genoffice_read','slides_genoffice_edit','slides_genoffice_delete'],
  planning:['plan_create','plan_read','plan_update'],goal:['goal'],
  browser:['browser_open','browser_snapshot','browser_click','browser_fill','browser_press','browser_scroll','browser_tabs','browser_open_file'],
- computer:['computer_screenshot','computer_click','computer_type','computer_key','computer_scroll','computer_drag','computer_windows'],
+ computer:['computer_screenshot','computer_click','computer_type','computer_key','computer_scroll','computer_drag','computer_windows','computer_ocu_list_apps','computer_ocu_get_app_state'],
  shell:['terminal_session','terminal_resize','terminal_run','terminal_read','terminal_stdin','terminal_cancel','shell_script','shell_environment'],
  file:['files_list','directory_create','directory_list','files_read','files_write','files_patch','files_search','files_versions','files_compare_versions','files_revert','tool_output_read'],
  git:['git_status','git_diff','git_log'],web:['web_search','web_fetch'],
@@ -91,7 +91,7 @@ export function modelToolDefinitions(registry:ToolRegistry,ctx:ToolContext,reque
  const artifactExecution=initialProfiles.includes('code')&&existingArtifact?['artifact_read','artifact_export']:initialProfiles.includes('artifact')&&requestedArtifactRevision(ctx)?['artifact_read','artifact_save']:[];
  // Interleave workflows so a long coding catalog cannot crowd out research,
  // presentations or another part of the same user request.
- const requestedRuntime=/\bgenoffice\b/i.test(request)?'_genoffice_':null;
+ const requestedRuntime=/\bgenoffice\b/i.test(request)?'_genoffice_':/\bopen computer use\b/i.test(request)?'_ocu_':null;
  if(requestedRuntime)for(const tool of byName.keys())if(tool.includes(requestedRuntime)&&initialProfiles.includes(groupForLeaf(tool)??''))add(tool);
  const workflowTools=(initialProfiles.length?initialProfiles:['web','memory']).map(profile=>(profiles[profile]??[]).filter(name=>byName.has(name)));
  // Reserve each workflow's entry point before filling its secondary actions.

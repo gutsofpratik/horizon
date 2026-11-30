@@ -1,5 +1,6 @@
 /** Operations that observe data and cannot execute source supplied by the model. */
 const reads=new Set([
+ 'computer_ocu_list_apps','computer_ocu_get_app_state',
  'document_genoffice_formats','document_genoffice_info','document_genoffice_extract','document_genoffice_read','document_genoffice_check','document_genoffice_guide',
  'pdf_genoffice_read','pdf_genoffice_form_fields','spreadsheet_genoffice_inspect','spreadsheet_genoffice_check',
  'slides_genoffice_read','slides_genoffice_check','slides_genoffice_audit',

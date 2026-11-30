@@ -2507,6 +2507,51 @@
       "disposition": "unverified"
     },
     {
+      "name": "computer_ocu_list_apps",
+      "schema_hash": "25c7d85c859a6f78f6f4e83edf2d3073645b7c71d2832348387882a6833b1834",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_get_app_state",
+      "schema_hash": "d723d222dec1f213e2588a271066cc5eeb99a7544d9bc241ddaa0a5b29cfd405",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_click",
+      "schema_hash": "68515c31e9b29799e5dbf313c13abef31aadf4b588a2e66a27b6c2571156d512",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_secondary_action",
+      "schema_hash": "c7db748ee93ee4127d04863588a1d43516c8d0ac9e512ab13bd6d59814cb6479",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_scroll",
+      "schema_hash": "480bc985c0773861cdccde2c898cea2e03b40d2633ddf6819bb8a16ddf386fb1",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_drag",
+      "schema_hash": "ee7638eee86d62d423fcaa96186349a662e34e941aad72ae593f6767a1441d2a",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_type",
+      "schema_hash": "6c76bd6aae4c38c693c07025f1164e1a033f614cfaa1524a82ab7a8ec02917fb",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_key",
+      "schema_hash": "3e5bbd2939d1931d70410cfa63866565d052479a12ce0b3739f849e369e6eadb",
+      "disposition": "unverified"
+    },
+    {
+      "name": "computer_ocu_set_value",
+      "schema_hash": "02d4376ef3ff684748316966ae515fe10e6c3b214a9c353c4aa4b88ef6082eae",
+      "disposition": "unverified"
+    },
+    {
       "name": "shell_debug_start",
       "schema_hash": "dd1b4dfa7d789c5389ecdabfb19a7bd2b71ad76e0034ebd4632cec1878ea5d13",
       "disposition": "unverified",
@@ -4166,6 +4211,15 @@
         "computer_type",
         "computer_key",
         "computer_wait",
+        "computer_ocu_list_apps",
+        "computer_ocu_get_app_state",
+        "computer_ocu_click",
+        "computer_ocu_secondary_action",
+        "computer_ocu_scroll",
+        "computer_ocu_drag",
+        "computer_ocu_type",
+        "computer_ocu_key",
+        "computer_ocu_set_value",
         "computer_clipboard_read",
         "computer_clipboard_write",
         "computer_window_move",

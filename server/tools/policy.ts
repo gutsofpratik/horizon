@@ -13,7 +13,7 @@ export function capabilityOf(tool:Tool):Capability|null{
  if(/^(document_|pdf_|spreadsheet_|slides_|chart_|image_)/.test(tool.name))return 'document-job';
  if(/^(memory_|chat_history_|plan_|skill_|skills_)/.test(tool.name)||['calculate','project_search'].includes(tool.name))return 'conversation';return null;
 }
-export function requiresComputerVision(name:string){return name.startsWith('computer_')&&!/^computer_(?:windows$|focus_window$|open_application$|clipboard_|window_|ui_)/.test(name);}
+export function requiresComputerVision(name:string){return name.startsWith('computer_')&&!/^computer_(?:ocu_list_apps$|windows$|focus_window$|open_application$|clipboard_|window_|ui_)/.test(name);}
 export function executionEnvironmentBlocker(ctx:ToolContext){
  if(ctx.executionEnvironmentId){
   const selected=ctx.app.store.get('execution_environments',ctx.executionEnvironmentId);
