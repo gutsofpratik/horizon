@@ -4,6 +4,8 @@ Generated from the registered tool schemas. Examples are templates, not executed
 
 Call the offered function directly with its named fields. Do not wrap parameters in toolkit, category or arguments. The application supplies relevant tools and automatically loads creation guidance. Use discover_tools only when an operation is missing; do not repeat discovery before doing the task. Keep successful results and correct only the failed fields. Observe permission and plan-approval gates.
 
+For the added GenOffice and Open Computer Use actions, see [Horizon runtime integrations](HORIZON_RUNTIME_INTEGRATIONS.md). Their current schemas are available through Horizon’s tool discovery.
+
 ## How to read each action
 
 Each action includes its actual callable function, purpose, workflow, quality checks, skill links and complete parameter examples. In examples, function identifies the native function and parameters shows its argument object; send those fields directly to that function. Do not send this example wrapper as arguments. Only include action when the actual function schema requires it. Replace observation placeholders and read returned state before dependent calls.
@@ -11611,7 +11613,7 @@ Prerequisites: App-managed local document worker; automatic Python dependency se
 
 - openclaude-document-workflow (`openclaude-document-workflow`): Create and edit real PDF and Word documents with clear structure and readable layout.
   Load once: `{"function":"skill_load","parameters":{"skill_id":"openclaude-document-workflow"}}`
-- docx (`anthropic-public/docx`): Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting 
+- docx (`anthropic-public/docx`): Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting
   Load once: `{"function":"skill_load","parameters":{"skill_id":"anthropic-public/docx"}}`
 - pdf (`anthropic-public/pdf`): Use this skill whenever the user wants to do anything with PDF files. This includes reading or extracting text/tables from PDFs, combining or merging multiple PDFs into one, splitting PDFs apart, rotating pages, adding watermarks, creating new PDFs, filling PDF forms, encrypting/
   Load once: `{"function":"skill_load","parameters":{"skill_id":"anthropic-public/pdf"}}`
@@ -11669,7 +11671,7 @@ Prerequisites: App-managed local document worker; automatic Python dependency se
 
 - openclaude-document-workflow (`openclaude-document-workflow`): Create and edit real PDF and Word documents with clear structure and readable layout.
   Load once: `{"function":"skill_load","parameters":{"skill_id":"openclaude-document-workflow"}}`
-- docx (`anthropic-public/docx`): Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting 
+- docx (`anthropic-public/docx`): Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting
   Load once: `{"function":"skill_load","parameters":{"skill_id":"anthropic-public/docx"}}`
 - pdf (`anthropic-public/pdf`): Use this skill whenever the user wants to do anything with PDF files. This includes reading or extracting text/tables from PDFs, combining or merging multiple PDFs into one, splitting PDFs apart, rotating pages, adding watermarks, creating new PDFs, filling PDF forms, encrypting/
   Load once: `{"function":"skill_load","parameters":{"skill_id":"anthropic-public/pdf"}}`

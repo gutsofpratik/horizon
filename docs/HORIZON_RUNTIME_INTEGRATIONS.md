@@ -1,0 +1,54 @@
+# Horizon runtime integrations
+
+Horizon uses CopilotKit Runtime to schedule its built-in conversation runs through an in-process AG-UI adapter. CopilotKit also streams each model round with Horizon’s policy-filtered tool schemas. Horizon adapts the configured provider, validates and dispatches tool requests, and applies the result to the conversation. Existing Horizon UI, providers, branch history, approvals, task ranking, file storage, and the external-engine bridge remain the owners of those capabilities.
+
+The added file and visual tools are registered in the same Horizon catalog. Their schemas are available through `GET /api/tools` and through Horizon tool discovery. Registered tools remain subject to the active task, runtime availability, model capability, and approval mode.
+
+## Runtime requirements
+
+- GenOffice requires the managed Linux x64 worker. Install the worker from **Settings → Runtime** or run `npm run runtime:up`. Existing native Horizon Office and PDF tools remain available through their own runtimes. GenOffice runs the bundled document engine in-process in a worker subprocess. The agent uses structured tool calls and workspace file identities.
+- Open Computer Use operates apps on the managed worker desktop. Use its app list before inspecting an app, then use its observed elements or window-relative coordinates. Native desktop tools keep their existing behavior.
+- The Horizon web browser and the worker browser use process-private Playwright connections. The worker blocks private addresses, including loopback, for network browsing. Use the existing local file preview path to review workspace HTML.
+- New and revised artifacts use `artifact_save` by default. Existing draft tools are retained for legacy workflows. Web search keeps the configured Horizon providers and the task profile also offers document-focused search when eligible.
+
+## Added tools
+
+| Tool | Purpose |
+| --- | --- |
+| `document_genoffice_create` | Create DOCX or PDF with GenOffice from Markdown, restricted HTML, or title and blocks. A PDF can also be created from a registered source file. |
+| `document_genoffice_formats` | List the file conversion routes supported by the installed GenOffice release. |
+| `document_genoffice_info` | Identify a registered file and get format and document metadata from GenOffice. |
+| `document_genoffice_extract` | Extract text from a registered DOCX, XLSX, XLSM, PPTX, PDF, Markdown, HTML, CSV or plain-text file. For a wider range or structured data, use the specific read tool. Convert legacy formats first. |
+| `document_genoffice_read` | Read Word blocks and optional comments, revisions, headers, properties, notes, styles, fields, sections, or restricted HTML. Range uses zero-based block indexes. |
+| `document_genoffice_edit` | Apply GenOffice Word operations to a new DOCX copy. Use document_guide for op schemas such as findReplace, tracked changes, tables, images, charts, comments, and sections. Reference uploaded assets with a file_id object in file fields. |
+| `document_genoffice_check` | Check a DOCX for broken fields and references, missing assets, headings, and review issues. |
+| `document_genoffice_compare` | Compare two DOCX files and save a redline with tracked changes. |
+| `document_genoffice_convert` | Use GenOffice to convert Office, PDF, Markdown, HTML, CSV, ODF, Hancom, and legacy Office files along supported format routes. |
+| `document_genoffice_merge` | Fill template placeholders in a DOCX, XLSX, or PPTX from JSON data and save an output copy. |
+| `document_genoffice_render` | Render one page of a supported GenOffice document into a downloadable PNG. Page numbers are one-based. Use element to crop a PowerPoint element. |
+| `document_genoffice_guide` | Get the GenOffice operation catalog index or an exact operation or group schema for Word, spreadsheets, and slides. Slide topics design and spec give the deck format. |
+| `pdf_genoffice_read` | Read PDF text and page metadata with GenOffice. Page numbers are one-based. Scanned pages may have no text layer. |
+| `pdf_genoffice_form_fields` | List the names and types of fields in an existing PDF form before filling it. |
+| `pdf_genoffice_edit` | Edit a PDF copy using GenOffice. Fill form fields, set metadata, rotate, delete or reorder pages, append blank pages, or add text markup. Page indexes are zero-based. |
+| `pdf_genoffice_pages` | Use GenOffice to extract, merge, split, insert, replace, crop or resize pages in a new PDF. Page indexes are zero-based. Crop sets the visible area and does not redact contents. |
+| `spreadsheet_genoffice_create` | Create an editable XLSX with GenOffice from numbered, text, and formula cells or an uploaded CSV. |
+| `spreadsheet_genoffice_inspect` | Read workbook values, formulas, and optional formatting from an XLSX or XLSM using GenOffice. Request a focused A1 range for large sheets. |
+| `spreadsheet_genoffice_edit` | Create a revised workbook copy using GenOffice cell edits or workbook ops. The guide includes formulas, charts, tables, filters, pivot tables, and worksheet changes. |
+| `spreadsheet_genoffice_check` | Check a workbook for formula, range, chart, and layout issues using GenOffice. |
+| `spreadsheet_genoffice_links` | List external workbook links, or break selected numbered links into cached values in a new workbook copy. |
+| `slides_genoffice_create` | Create an editable PPTX with GenOffice from title/body slides, slide operations, a deck spec, or a staged outline, style and page specs. |
+| `slides_genoffice_read` | Read slide content, tables, notes, element IDs, layouts, and geometry from a PPTX. Slide indexes are zero-based. |
+| `slides_genoffice_edit` | Apply any GenOffice slide operations to a new PPTX copy. Use slides_read for targets and document_guide for operations such as setText, layouts, charts, and transitions. |
+| `slides_genoffice_delete` | Delete a zero-based slide from a new PPTX copy using GenOffice. |
+| `slides_genoffice_replace` | Replace a zero-based slide in a new PPTX copy using a GenOffice page spec. |
+| `slides_genoffice_check` | Validate a GenOffice deck outline or page spec, with optional style and outline context. |
+| `slides_genoffice_audit` | Audit a PPTX for slide element overflow, overlap, and layout issues with GenOffice. |
+| `computer_ocu_list_apps` | Open Computer Use lists the currently running apps on this sandbox desktop. |
+| `computer_ocu_get_app_state` | Inspect a running sandbox app with Open Computer Use. Observe its window and accessibility tree before acting on it. |
+| `computer_ocu_click` | Click an element index or window-relative screenshot coordinates from the latest Open Computer Use observation. |
+| `computer_ocu_secondary_action` | Invoke an accessibility action listed for an observed element. |
+| `computer_ocu_scroll` | Scroll an observed accessibility element. |
+| `computer_ocu_drag` | Drag between coordinates relative to the observed app window. |
+| `computer_ocu_type` | Enter text in the observed app using Open Computer Use. |
+| `computer_ocu_key` | Send a key or chord such as Return or Ctrl+a to the observed app. |
+| `computer_ocu_set_value` | Set the value of an observed editable accessibility element. |

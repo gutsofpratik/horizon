@@ -1882,6 +1882,191 @@
       "name": "team_message",
       "description": "Send a coordination message to an existing member of your authorized team. This does not grant permission to start new work.",
       "requirements": null
+    },
+    {
+      "name": "document_genoffice_create",
+      "description": "Create DOCX or PDF with GenOffice from Markdown, restricted HTML, or title and blocks. A PDF can also be created from a registered source file.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_formats",
+      "description": "List the file conversion routes supported by the installed GenOffice release.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_info",
+      "description": "Identify a registered file and get format and document metadata from GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_extract",
+      "description": "Extract text from a registered DOCX, XLSX, XLSM, PPTX, PDF, Markdown, HTML, CSV or plain-text file. For a wider range or structured data, use the specific read tool. Convert legacy formats first.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_read",
+      "description": "Read Word blocks and optional comments, revisions, headers, properties, notes, styles, fields, sections, or restricted HTML. Range uses zero-based block indexes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_edit",
+      "description": "Apply GenOffice Word operations to a new DOCX copy. Use document_guide for op schemas such as findReplace, tracked changes, tables, images, charts, comments, and sections. Reference uploaded assets with a file_id object in file fields.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_check",
+      "description": "Check a DOCX for broken fields and references, missing assets, headings, and review issues.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_compare",
+      "description": "Compare two DOCX files and save a redline with tracked changes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_convert",
+      "description": "Use GenOffice to convert Office, PDF, Markdown, HTML, CSV, ODF, Hancom, and legacy Office files along supported format routes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_merge",
+      "description": "Fill template placeholders in a DOCX, XLSX, or PPTX from JSON data and save an output copy.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_render",
+      "description": "Render one page of a supported GenOffice document into a downloadable PNG. Page numbers are one-based. Use element to crop a PowerPoint element.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_guide",
+      "description": "Get the GenOffice operation catalog index or an exact operation or group schema for Word, spreadsheets, and slides. Slide topics design and spec give the deck format.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_read",
+      "description": "Read PDF text and page metadata with GenOffice. Page numbers are one-based. Scanned pages may have no text layer.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_form_fields",
+      "description": "List the names and types of fields in an existing PDF form before filling it.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_edit",
+      "description": "Edit a PDF copy using GenOffice. Fill form fields, set metadata, rotate, delete or reorder pages, append blank pages, or add text markup. Page indexes are zero-based.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_pages",
+      "description": "Use GenOffice to extract, merge, split, insert, replace, crop or resize pages in a new PDF. Page indexes are zero-based. Crop sets the visible area and does not redact contents.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_create",
+      "description": "Create an editable XLSX with GenOffice from numbered, text, and formula cells or an uploaded CSV.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_inspect",
+      "description": "Read workbook values, formulas, and optional formatting from an XLSX or XLSM using GenOffice. Request a focused A1 range for large sheets.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_edit",
+      "description": "Create a revised workbook copy using GenOffice cell edits or workbook ops. The guide includes formulas, charts, tables, filters, pivot tables, and worksheet changes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_check",
+      "description": "Check a workbook for formula, range, chart, and layout issues using GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_links",
+      "description": "List external workbook links, or break selected numbered links into cached values in a new workbook copy.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_create",
+      "description": "Create an editable PPTX with GenOffice from title/body slides, slide operations, a deck spec, or a staged outline, style and page specs.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_read",
+      "description": "Read slide content, tables, notes, element IDs, layouts, and geometry from a PPTX. Slide indexes are zero-based.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_edit",
+      "description": "Apply any GenOffice slide operations to a new PPTX copy. Use slides_read for targets and document_guide for operations such as setText, layouts, charts, and transitions.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_delete",
+      "description": "Delete a zero-based slide from a new PPTX copy using GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_replace",
+      "description": "Replace a zero-based slide in a new PPTX copy using a GenOffice page spec.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_check",
+      "description": "Validate a GenOffice deck outline or page spec, with optional style and outline context.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_audit",
+      "description": "Audit a PPTX for slide element overflow, overlap, and layout issues with GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "computer_ocu_list_apps",
+      "description": "Open Computer Use lists the currently running apps on this sandbox desktop.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_get_app_state",
+      "description": "Inspect a running sandbox app with Open Computer Use. Observe its window and accessibility tree before acting on it.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_click",
+      "description": "Click an element index or window-relative screenshot coordinates from the latest Open Computer Use observation.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_secondary_action",
+      "description": "Invoke an accessibility action listed for an observed element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_scroll",
+      "description": "Scroll an observed accessibility element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_drag",
+      "description": "Drag between coordinates relative to the observed app window.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_type",
+      "description": "Enter text in the observed app using Open Computer Use.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_key",
+      "description": "Send a key or chord such as Return or Ctrl+a to the observed app.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_set_value",
+      "description": "Set the value of an observed editable accessibility element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
     }
   ],
   "upstream": {
@@ -1917,7 +2102,8 @@
     "defaultExecutor": "legacy until migration and approval gates pass",
     "liveCloudVerified": false,
     "externalAgentStatus": "Reported by the running backend; catalog entries do not establish installation or authentication",
-    "officeUpgrade": "OfficeCLI-only Office workflows and separate PDF worker implemented; automated contract tests; live OfficeCLI/GUI acceptance remains environment-dependent",
-    "historyUpgrade": "Default cursor history (50 messages), turn snapshots and buffered streaming implemented; verification deferred"
+    "officeUpgrade": "Native OfficeCLI and PDF remain available through their Horizon runtimes. Optional GenOffice actions require the managed Linux x64 worker.",
+    "historyUpgrade": "Default cursor history (50 messages), turn snapshots and buffered streaming implemented; verification deferred",
+    "copilotKit": "CopilotKit runs policy-selected model rounds. Horizon continues to own local state and dispatch scoped tools."
   }
 }

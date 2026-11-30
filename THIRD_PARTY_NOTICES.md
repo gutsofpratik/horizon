@@ -62,3 +62,9 @@ upstream archives and applies those patches into an ignored local `vendor/` dire
 The backend component build copies these notices into its output. The original
 Horizon code remains subject to the repository license.
 
+
+## Agent and managed worker integrations
+
+- CopilotKit Runtime and AG-UI package versions and dependency metadata are recorded in the npm lockfile.
+- The Linux x64 worker includes the GenOffice 0.13.886 document engine, distributed under Apache-2.0. The worker includes the upstream LICENSE and NOTICE.
+- The worker includes Open Computer Use 1.1.6, distributed under MIT. Its upstream license is included in the image.
