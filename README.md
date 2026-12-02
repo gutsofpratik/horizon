@@ -1,6 +1,6 @@
 # Horizon
 
-**Horizon v1.0.0** · [What's new](#whats-new-in-v100) · [Source downloads](#horizon-v100-source) · [Latest desktop build (v0.3.3)](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
+**Horizon v1.0.0** · [What's new](#whats-new-in-v100) · [Horizon Models](https://github.com/gutsofpratik/Horizon-Models) · [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills) · [Packages](#packages) · [Source downloads](#horizon-v100-source) · [Latest desktop build (v0.3.3)](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
 
 ## What's new in v1.0.0
 
@@ -35,13 +35,11 @@ An AI workspace for creating files, building software, researching ideas and get
 
 Horizon brings conversations, editable artifacts, Office and PDF files, browser interaction, a real terminal, computer tools, reusable skills, agents and automations into one workspace. Work stays visible through previews, generated files, task progress and approval requests.
 
-[All releases](https://github.com/gutsofpratik/horizon/releases) · [Models, skills, and tools](#horizon-companion-projects) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
+[All releases](https://github.com/gutsofpratik/horizon/releases) · [About Horizon Models and Skills](#horizon-models-and-skills) · [Report an issue](https://github.com/gutsofpratik/Horizon/issues)
 
-## Horizon companion projects
+## Packages
 
-- **Horizon Models.** Find model recommendations for local chat, reasoning, and coding, including options such as Qwen3.5 and gpt-oss. The catalog points to upstream downloads and explains runtime compatibility and estimated RAM and VRAM needs. In Horizon, select a local model or connect a provider under **Settings → Models**. [Horizon Models](https://github.com/gutsofpratik/Horizon-Models)
-- **Horizon Skills.** Browse installable workflow instructions for software, documents, research, and other tasks. The repository includes a searchable catalog, downloadable packages, and upstream license notices. [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills)
-- **Horizon Tools.** The first planned standalone package for Horizon’s built-in tools will use the Model Context Protocol (MCP) for use in compatible clients. The public v1.0.0 prerelease contains the project README. Tool implementations and the MCP server are planned for a later update. [Horizon Tools](https://github.com/gutsofpratik/Horizon-Tools) · [v1.0.0 prerelease](https://github.com/gutsofpratik/Horizon-Tools/releases/tag/v1.0.0)
+**Horizon Tools MCP package · planned.** Horizon Tools will make Horizon’s built-in tools available to clients that support the Model Context Protocol (MCP). The project README describes the planned package. [Horizon Tools](https://github.com/gutsofpratik/Horizon-Tools)
 
 ## Install Horizon
 
@@ -93,6 +91,16 @@ Install a Debian package with `sudo apt install ./Horizon-<version>-linux-x64.de
 5. Drop files into the workspace to attach them to your draft and see them under All files. Review created files and previews there too. Choose which actions require approval through the permission selector.
 
 Click your profile name for Settings and profile switching. A profile password gates application access; it is not database/disk encryption, and there is no cloud password-recovery service.
+
+## Horizon Models and Skills
+
+### Horizon Models
+
+Horizon can load a local model or connect to a hosted provider. Start in **Settings → Models**, add a model or provider connection, then select it in chat. The catalog includes options such as Qwen3.5 for general use and Qwen3 Coder for software work. Check the model format, compatible runtime, and estimated RAM and VRAM before downloading. Model weights are hosted by their publishers or distributors. [Horizon Models and hardware guide](https://github.com/gutsofpratik/Horizon-Models)
+
+### Horizon Skills
+
+Skills give Horizon reusable instructions for tasks like editing documents, researching a topic, or reviewing code. Open **Customize → Skills** to browse discoverable skills or import a package. The public catalog includes downloadable skill ZIPs, source provenance, and license notices. Workflows that call tools still need the relevant runtime and permissions. [Horizon Skills catalog](https://github.com/gutsofpratik/Horizon-Skills)
 
 ## Examples of work you can do
 
