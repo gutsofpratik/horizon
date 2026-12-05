@@ -101,7 +101,9 @@ def load(args,progress):
         config['capabilities']=caps;config['reasoningMode']='native' if reasoning_supported else None;config['visionProjectorPath']=projector_path;config['visionEnabled']=bool(projector)
         config['toolProtocol']=protocol
         state.update(toolProtocol=protocol,model=model,decoder=decoder,tokenizer=None,engine=engine,config=config,id=args['modelId'],importedSystem=args.get('importedSystem'),vision=projector)
-        return {'modelId':args['modelId'],'status':'loaded','engine':engine,'configuration':config,'allocatedContext':model.n_ctx(),'nativeContext':native,'parallelPredictions':slots,'batching':'continuous','tools':'tools' in caps,'capabilities':caps,'reasoningMode':config['reasoningMode'],'vision':{'enabled':bool(projector),'projectorPath':projector_path,'device':('cuda' if os.name=='nt' else 'gpu') if layers!=0 else 'cpu'},'device':('cuda' if os.name=='nt' else 'gpu') if layers!=0 else 'cpu','gpuLayers':layers,'kvDevice':'gpu' if kv_gpu else 'cpu','cacheType':cache_type,'flashAttention':raw.get('flashAttention','auto'),'flashAttentionRequested':flash,'promptCache':raw.get('promptCache',True),'microBatchSize':int(raw.get('microBatchSize',128)),'toolProtocol':protocol,'format':'gguf','quantized':True,'architecture':arch}
+        gpu_backend='vulkan' if os.environ.get('OPENCLAUDE_LLAMA_VARIANT')=='inkling-vulkan' else 'cuda' if os.name=='nt' else 'gpu'
+        actual_device=gpu_backend if layers!=0 else 'cpu'
+        return {'modelId':args['modelId'],'status':'loaded','engine':engine,'configuration':config,'allocatedContext':model.n_ctx(),'nativeContext':native,'parallelPredictions':slots,'batching':'continuous','tools':'tools' in caps,'capabilities':caps,'reasoningMode':config['reasoningMode'],'vision':{'enabled':bool(projector),'projectorPath':projector_path,'device':actual_device},'device':actual_device,'gpuLayers':layers,'kvDevice':'gpu' if kv_gpu else 'cpu','cacheType':cache_type,'flashAttention':raw.get('flashAttention','auto'),'flashAttentionRequested':flash,'promptCache':raw.get('promptCache',True),'microBatchSize':int(raw.get('microBatchSize',128)),'toolProtocol':protocol,'format':'gguf','quantized':True,'architecture':arch}
     if engine!='mlx':raise ValueError('Unsupported native engine')
     if platform.system()!='Darwin' or platform.machine() not in ('arm64','aarch64'):raise ValueError('MLX requires an Apple Silicon Mac')
     from mlx_lm import load as mlx_load
@@ -157,7 +159,9 @@ def generate(args,id):
         elif args.get('json'):grammar=llama_cpp.LlamaGrammar.from_json_schema('{"type":"object"}',verbose=False)
         template=model.metadata.get('tokenizer.chat_template')
         if not template:raise ValueError('This GGUF has no chat template; a compatible chat template is required')
-        formatter=Jinja2ChatFormatter(template=template,eos_token=model.detokenize([model.token_eos()],special=True).decode('utf-8',errors='replace'),bos_token=model.detokenize([model.token_bos()],special=True).decode('utf-8',errors='replace'))
+        def special_token_text(token):
+            return model.detokenize([token],special=True).decode('utf-8',errors='replace') if token>=0 else ''
+        formatter=Jinja2ChatFormatter(template=template,eos_token=special_token_text(model.token_eos()),bos_token=special_token_text(model.token_bos()))
         # Native reasoning runs before the constrained answer/tool envelope.
         # The decoder activates the JSON grammar only after </think>.
         formatted=format_model_prompt(formatter,messages,tools,protocol,native_thinking)
@@ -188,8 +192,10 @@ def generate(args,id):
         emit(id,event='chunk',data={'openclaude_phase':'prefill'})
         response=state['decoder'].completion(prompt=prompt,max_tokens=max_output,temperature=config['temperature'],grammar=grammar,stop=stops,cancel=cancelled[id],native_thinking=native_thinking,cache_scope=args.get('cacheScope') if config.get('promptCache',True) else None,system_boundary=system_boundary,policy_boundary=policy_boundary,**sampling)
         from json_text_stream import JsonTextStream
-        from reasoning_stream import ReasoningStream
-        reasoning=ReasoningStream(native_thinking);visible=JsonTextStream();native_stream=NativeToolStream();finish='stop';output='';generation_started=time.monotonic();last_progress=generation_started;started_decoding=False;metrics={}
+        from reasoning_stream import InklingStream,ReasoningStream
+        inkling=model.metadata.get('general.architecture')=='inkling2_loop'
+        reasoning=InklingStream() if inkling else ReasoningStream(native_thinking)
+        visible=JsonTextStream();native_stream=NativeToolStream();finish='stop';output='';generation_started=time.monotonic();last_progress=generation_started;started_decoding=False;metrics={}
         for chunk in response:
             if chunk.get('openclaude_progress'):
                 emit(id,event='chunk',data={'openclaude_progress':chunk['openclaude_progress']});continue

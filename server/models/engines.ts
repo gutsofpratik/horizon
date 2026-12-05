@@ -4,23 +4,25 @@ import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';import {join} from 'node:path';import {access,mkdir} from 'node:fs/promises';
 import {copyBundledRuntime} from './runtime-copy.ts';
 const exec=promisify(execFile);
+const inklingWheel='https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38-vulkan/llama_cpp_python-0.3.38-py3-none-win_amd64.whl#sha256=8ff57108f7d4f5fe52b5c258a845a351db497f220f8257eee75c6191f408a065';
 export class EngineEnvironment {
  status='idle';error='';log='';private installing?:Promise<string>;private profile='python';private signal?:AbortSignal;
  constructor(private root:string,private app?:AppContext){}
  get dataRoot(){return process.env.OPENCLAUDE_DATA_DIR??join(this.root,'.local');}
  get python(){return join(this.dataRoot,'inference',this.profile,process.platform==='win32'?'Scripts/python.exe':'bin/python');}
- async ensure(engine:string,device='auto',signal?:AbortSignal):Promise<string>{
+ async ensure(engine:string,device='auto',signal?:AbortSignal,inkling=false):Promise<string>{
   signal?.throwIfAborted();
   if(!['llama.cpp','mlx','transformers','download'].includes(engine))throw new Error('Unknown runtime environment');
-  if(this.installing){await this.installing;return this.ensure(engine,device,signal);}
-  this.signal=signal;this.installing=this.prepare(engine,device).finally(()=>{this.installing=undefined;});return this.installing;
+  if(this.installing){await this.installing;return this.ensure(engine,device,signal,inkling);}
+  this.signal=signal;this.installing=this.prepare(engine,device,inkling).finally(()=>{this.installing=undefined;});return this.installing;
  }
- private async prepare(engine:string,device:string){
-  this.profile=engine==='download'?'downloads':engine==='transformers'?'transformers':'python';
+ private async prepare(engine:string,device:string,inkling:boolean){
+  this.profile=inkling?'inkling-vulkan':engine==='download'?'downloads':engine==='transformers'?'transformers':'python';
   let needsCuda=device==='cuda';
-  if(device==='auto'&&process.platform!=='darwin')try{await exec('nvidia-smi',['--query-gpu=name','--format=csv,noheader'],{windowsHide:true,timeout:8000,signal:this.signal});needsCuda=true;}catch{}
+  if(!inkling&&device==='auto'&&process.platform!=='darwin')try{await exec('nvidia-smi',['--query-gpu=name','--format=csv,noheader'],{windowsHide:true,timeout:8000,signal:this.signal});needsCuda=true;}catch{}
   let probe:string;
-  if(engine==='download')probe='import huggingface_hub;assert huggingface_hub.__version__=="2.2.0"';
+  if(inkling)probe='import llama_cpp;assert llama_cpp.__version__=="0.3.38";assert llama_cpp.llama_supports_gpu_offload()';
+  else if(engine==='download')probe='import huggingface_hub;assert huggingface_hub.__version__=="2.2.0"';
   else if(engine==='transformers')probe='import torch,transformers,accelerate,psutil,lmformatenforcer;assert torch.__version__.split("+")[0]=="2.14.1";assert transformers.__version__=="5.19.0"'+(needsCuda?';assert torch.cuda.is_available(),"CUDA PyTorch cannot access the GPU; check the NVIDIA driver"':'');
   else{const module=engine==='mlx'?'mlx_lm':'llama_cpp';probe='import sys;sys.path.insert(0,'+JSON.stringify(join(this.root,'runtime/models'))+');import native_worker;import '+module+(engine==='mlx'?'':';assert '+module+'.__version__=="0.3.36"'+(needsCuda?';assert '+module+'.llama_supports_gpu_offload();assert "CUDA" in '+module+'.llama_print_system_info().decode()':''));}
   try{await exec(this.python,['-c',probe],{windowsHide:true,timeout:30000,signal:this.signal});this.status='ready';this.error='';return this.python;}catch{}
@@ -29,7 +31,7 @@ export class EngineEnvironment {
   if(engine==='llama.cpp'&&needsCuda){
    try{await access(this.python);await this.installCudaLibraries();await this.run(this.python,['-c',probe]);this.status='ready';this.error='';return this.python;}catch{}
   }
-  this.signal?.throwIfAborted();return this.install(engine,needsCuda,probe);
+  this.signal?.throwIfAborted();return this.install(engine,needsCuda,probe,inkling);
  }
  private async run(command:string,args:string[]){
   this.signal?.throwIfAborted();
@@ -49,7 +51,7 @@ export class EngineEnvironment {
   this.status='installing';
   await this.run(this.python,['-m','pip','install','--only-binary=:all:','nvidia-cuda-runtime==13.2.86','nvidia-cublas==13.2.2.2']);
  }
- private async install(engine:string,cuda:boolean,probe:string){
+ private async install(engine:string,cuda:boolean,probe:string,inkling:boolean){
   this.status='installing';this.error='';this.log='';
   try{
    if(engine==='mlx'&&(process.platform!=='darwin'||process.arch!=='arm64'))throw new Error('MLX requires an Apple Silicon Mac');
@@ -58,7 +60,8 @@ export class EngineEnvironment {
     if(process.env.OPENCLAUDE_BUNDLED_PYTHON){const target=join(this.dataRoot,'inference','base-python');base=join(target,process.platform==='win32'?'python.exe':'bin/python3');try{await access(base);}catch{await mkdir(join(this.dataRoot,'inference'),{recursive:true});await copyBundledRuntime(process.env.OPENCLAUDE_BUNDLED_PYTHON,target);}}
     await this.run(base,['-m','venv',join(this.dataRoot,'inference',this.profile)]);
    }
-   if(engine==='download')await this.run(this.python,['-m','pip','install','--only-binary=:all:','huggingface_hub==2.2.0']);
+   if(inkling)await this.run(this.python,['-m','pip','install','--force-reinstall','--only-binary=:all:',inklingWheel,'psutil==7.2.2','Pillow==11.3.0']);
+   else if(engine==='download')await this.run(this.python,['-m','pip','install','--only-binary=:all:','huggingface_hub==2.2.0']);
    else if(engine==='transformers'){
     const args=['-m','pip','install','--only-binary=:all:'];if(process.platform!=='darwin')args.push('--index-url','https://download.pytorch.org/whl/'+(cuda?'cu130':'cpu'));args.push('torch==2.14.1');await this.run(this.python,args);
     await this.run(this.python,['-m','pip','install','-r',join(this.root,'runtime/models/requirements.txt')]);

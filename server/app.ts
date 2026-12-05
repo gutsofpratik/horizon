@@ -64,7 +64,10 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   const documents=new DocumentRuntime(context);context.ephemeral.set('documentRuntime',documents);app.addHook('onClose',async()=>documents.close());
   app.get('/api/runtime/readiness',async()=>({ready:office.ready&&documents.ready,office:office.snapshot(),pdf:documents.snapshot()}));
   const startupService=(service:any)=>({ready:service.ready,status:service.status,downloadProgress:service.downloadProgress??null,error:service.status==='failed'?'Setup could not finish. Check your internet connection, then retry.':undefined});
-  app.get('/api/runtime/startup',async()=>({ready:office.ready&&documents.ready,office:startupService(office),pdf:startupService(documents)}));
+  app.get('/api/runtime/startup',async()=>{
+   const inference=context.ephemeral.get('startupInference');
+   return {ready:office.ready&&documents.ready&&inference?.status!=='installing',office:startupService(office),pdf:startupService(documents),inference};
+  });
   app.post('/api/runtime/startup/repair',async()=>{void Promise.allSettled([office.prepare(),documents.prepare()]);return {preparing:true};});
   app.post('/api/runtime/readiness/repair',async()=>{void Promise.allSettled([office.prepare(),documents.prepare()]);return {preparing:true};});
   app.addHook('onRequest',async(request,reply)=>{

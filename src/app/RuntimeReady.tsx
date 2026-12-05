@@ -11,7 +11,7 @@ export function RuntimeReady({children}:{children:ReactNode}){
  useEffect(()=>{if(phase!=='status'||!state?.ready)return;const ready=setTimeout(()=>setPhase('ready'),250);return()=>clearTimeout(ready);},[phase,state?.ready]);
  useEffect(()=>{if(phase!=='ready')return;const done=setTimeout(()=>setPhase('done'),500);return()=>clearTimeout(done);},[phase]);
  if(!isDesktopEdition||phase==='done')return <>{children}</>;
- const failed=error||state?.office?.status==='failed'||state?.pdf?.status==='failed',installing=[state?.office,state?.pdf].some(service=>['downloading','installing'].includes(service?.status));
+ const failed=error||state?.office?.status==='failed'||state?.pdf?.status==='failed',installing=[state?.office,state?.pdf,state?.inference].some(service=>['downloading','installing'].includes(service?.status));
  const title=phase==='ready'?'Ready to go':failed?'Setup needs attention':installing?'Installing dependencies':'Setting up your workspace';
  return <HorizonLoading title={title} phase={phase==='brand'?'brand':phase==='ready'?'ready':'status'}>{phase==='status'&&failed&&<><p role="alert" className="startup-error">{error||'Setup was interrupted. Please retry.'}</p><button className="primary-button" onClick={()=>{setError('');void api('/runtime/startup/repair',{method:'POST'}).catch(error=>setError(error.message));}}>Retry setup</button></>}</HorizonLoading>;
 }

@@ -3,7 +3,7 @@ import {discoverModelCatalog} from './catalog.ts';
 import {registerModelDownloads} from './downloads.ts';
 import {registerInferenceApi} from './api-server.ts';
 import {registerOwnedProcess} from '../runtime/managed-process.ts';
-import {inspectModelCapabilities} from './capabilities.ts';
+import {inspectModelCapabilities,readGgufArchitecture} from './capabilities.ts';
 import {startInferenceHeartbeat} from './heartbeat.ts';
 import {workerExecutable} from './process.ts';
 import {EngineEnvironment,engineFor,validateModelSettings} from './engines.ts';
@@ -53,6 +53,17 @@ export class ModelRuntime {
   let cleaned=false;const cleanup=()=>{if(cleaned)return;cleaned=true;if(action==='generate')this.generations--;clearTimeout(timeout);signal?.removeEventListener('abort',cancel);};this.pending.set(id,{resolve,reject,event,cleanup});signal?.addEventListener('abort',cancel,{once:true});
   this.worker!.stdin.write(JSON.stringify({id,action,args})+'\n');if(signal?.aborted)cancel();
  });}
+ async prepareEnvironment(entry:any,config=validateModelSettings(applyRuntimeDefault(entry.path,entry.configuration??{},modelDefaults(this.defaults()))),signal?:AbortSignal){
+  const engine=engineFor(entry.path,config);
+  const inkling=engine==='llama.cpp'&&process.platform==='win32'&&process.arch==='x64'&&await readGgufArchitecture(entry.path)==='inkling2_loop';
+  let variant=config.runtimeVariant??'stock';
+  if(inkling){
+   if(variant==='prism')throw new Error('Inkling 2 requires the standard runtime variant.');
+   if(config.device==='cuda')throw new Error('Inkling 2 uses the Vulkan GPU backend on Windows. Select Automatic or CPU.');
+   variant='inkling-vulkan';
+  }
+  return {variant,python:await this.environment.ensure(engine,config.device,signal,inkling)};
+ }
  async load(entry:any,signal?:AbortSignal){
   signal?.throwIfAborted();
   if(this.closed)throw new Error('Model runtime closed');
@@ -66,7 +77,9 @@ export class ModelRuntime {
    const effective=runtimeConfiguration(entry.path,config,defaults);
    await this.dispose();this.engine=engine;this.runtimeVariant=config.runtimeVariant??'stock';
    if(this.runtimeVariant==='prism'&&engine!=='llama.cpp')throw new Error('Prism requires a GGUF model and the llama.cpp engine');
-   this.status='Preparing '+engine+' runtime';this.python=await this.environment.ensure(engine,config.device,signal);this.workerFile=engine==='transformers'?'worker.py':'native_worker.py';
+   this.status='Preparing '+engine+' runtime';
+   const prepared=await this.prepareEnvironment(entry,config,signal);
+   this.python=prepared.python;this.runtimeVariant=prepared.variant;this.workerFile=engine==='transformers'?'worker.py':'native_worker.py';
    signal?.throwIfAborted();if(this.closed)throw new Error('Model runtime closed');
    this.loaded=await this.call('load',{path:entry.path,configuration:effective,modelId:entry.id,engine,importedSystem:entry.ollama?.system,projectorLayers:entry.ollama?.layers},event=>{this.status=event.data.stage??'loading';this.reportLoading(entry.id,{stage:this.status,percent:Number.isFinite(event.data.percent)?event.data.percent:this.progress?.percent??null});},signal);this.selectedSignature=this.signature(entry);this.status='loaded';return this.loaded;
   }catch(error){const details=this.stderr.slice(-1800);await this.dispose();this.status='failed';this.error=(error as Error).message+(details?'\nNative runtime details:\n'+details:'');throw new Error(this.error);}
@@ -78,6 +91,17 @@ export class ModelRuntime {
 export function registerModelRuntime(app:any,context:AppContext){
  const runtime=new ModelRuntime(context.root,'worker.py',()=>context.store.get('settings','main')?.modelDefaults??{},context),downloads=new ModelRuntime(context.root,'download_worker.py',()=>({}),context);context.ephemeral.set('modelRuntime',runtime);registerInferenceApi(app,context,runtime);registerModelDownloads(app,context);app.addHook('onClose',async()=>{await Promise.all([runtime.shutdown(),downloads.shutdown()]);});
  ensureBuiltinProvider(context.store);
+ app.addHook('onListen',async()=>{
+  const settings=context.store.get('settings','main');
+  const entry=settings?.providerId==='builtin'?context.store.get('local_models',settings.model):undefined;
+  if(!entry)return;
+  const startup={status:'installing'};
+  context.ephemeral.set('startupInference',startup);
+  void runtime.prepareEnvironment(entry,undefined,AbortSignal.timeout(300000)).then(
+   ()=>{startup.status='ready';},
+   (error:unknown)=>{startup.status='failed';runtime.error=error instanceof Error?error.message:String(error);},
+  );
+ });
  app.get('/api/model-library',async()=>({models:context.store.list('local_models').filter(model=>model.task!=='speech'),loaded:runtime.loaded,status:runtime.status,progress:runtime.progress,error:runtime.error,balance:runtime.balance}));
  app.get('/api/model-library/runtime-packs',async()=>({packs:runtimePacks().map(pack=>pack.id==='office'?{...pack,status:context.ephemeral.get('documentRuntime')?.status??'idle'}:pack),documents:context.ephemeral.get('documentRuntime')?.snapshot(),setup:{status:runtime.environment.status,log:runtime.environment.log,error:runtime.environment.error}}));
  app.post('/api/model-library/runtime-packs/:id/install',async(request:any)=>{const id=String(request.params.id);const pack=runtimePacks().find(pack=>pack.id===id);if(!pack?.installable)throw new Error(pack?.description??'Unknown runtime pack');if(id==='office'){const documents=context.ephemeral.get('documentRuntime');await documents.prepare();return documents.snapshot();}if(runtime.loaded||runtime.balance.active||runtime.balance.activating)throw new Error('Restart the app before replacing an inference runtime; a model is currently loaded or loading.');await runtime.environment.ensure('llama.cpp',id==='llama-cuda'?'cuda':'cpu');return {status:runtime.environment.status};});
