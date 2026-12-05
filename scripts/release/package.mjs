@@ -1,5 +1,6 @@
 import {createReleaseStage,releaseFiles} from './payload.mjs';
 import {releaseTarget} from './build-paths.mjs';
+import {readWindowsLoader} from './windows-loader.mjs';
 import {writeUpdateManifest} from './update-manifest.mjs';
 import {signingConfig,signRelease} from './signing.mjs';
 import {build} from 'esbuild';
@@ -34,7 +35,7 @@ if(!process.argv.includes('--skip-build')){
  const flags=[...(process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f')??[]),'--remap-path-prefix='+homedir()+'=/build'].join('\x1f');
  await run('cargo',['build','--release','--manifest-path',join(nativeBuild,'src-tauri/Cargo.toml')],{env:{...process.env,CARGO_ENCODED_RUSTFLAGS:flags,CARGO_TARGET_DIR:target}});
 }
-await cp(join(target,'release/claude-local-desktop.exe'),join(stage,'Horizon.exe'));await cp(join(target,'release/WebView2Loader.dll'),join(stage,'WebView2Loader.dll'));
+await cp(join(target,'release/claude-local-desktop.exe'),join(stage,'Horizon.exe'));await writeFile(join(stage,'WebView2Loader.dll'),await readWindowsLoader(join(target,'release'),'x64'));
 await mkdir(join(backend,'node'),{recursive:true});await cp(process.execPath,join(backend,'node/node.exe'));
 await cp(join(dirname(process.execPath),'LICENSE'),join(backend,'node/LICENSE'));
 await mkdir(join(backend,'engine'),{recursive:true});await cp(join(root,'.local/components/agent-backend'),join(backend,'engine'),{recursive:true});await mkdir(join(backend,'vendor'),{recursive:true});await cp(join(root,'vendor/upstream-lock.json'),join(backend,'vendor/upstream-lock.json'));
