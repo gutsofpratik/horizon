@@ -5,9 +5,13 @@ import type {DocumentRuntime} from './documents.ts';
 import type {OfficeRuntime} from './office.ts';
 import type {WindowsGenOffice} from './windows-genoffice.ts';
 import {warmWindowsComputerUse} from './windows-computer-use.ts';
+import {usesManagedSearch} from '../search/connection.ts';
+import {WindowsSearxng} from '../search/windows-searxng.ts';
 
 export function registerWindowsStartup(app:FastifyInstance,context:AppContext){
  const stopping=new AbortController();
+ const searxng=new WindowsSearxng(context,stopping.signal);
+ context.ephemeral.set('windowsSearxng',searxng);
  let startup:Promise<void>|undefined;
  app.addHook('preClose',async()=>stopping.abort());
 
@@ -26,6 +30,7 @@ export function registerWindowsStartup(app:FastifyInstance,context:AppContext){
    ['PDF runtime',()=>documents.prepare()],
    ['GenOffice',()=>genoffice.prepare()],
    ['Open Computer Use',()=>warmWindowsComputerUse(context,stopping.signal)],
+   ...(usesManagedSearch(settings??{})?[['SearXNG',()=>searxng.start()] as const]:[]),
    ...(model?[['Inference',()=>inference.select(model,undefined,signal)] as const]:[])
   ] as const;
   const status:Record<string,{status:'starting'|'ready'|'unavailable';error?:string}>={};
