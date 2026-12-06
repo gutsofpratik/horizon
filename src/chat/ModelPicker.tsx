@@ -1,19 +1,28 @@
 import {createPortal} from 'react-dom';
 import {useState,useEffect} from 'react';
-import {ChevronDown,Search,Check,Eye,Wrench,RefreshCw,ChevronRight,Compass,Cloud,ArrowLeft,Cpu,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
+import {ChevronDown,Search,Check,Eye,Wrench,RefreshCw,Compass,Cloud,ArrowLeft,Cpu,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
 import {api,shortModel} from '../app/api';
 import {ProviderLogo} from './ProviderLogo';
 
+const effortLevels=['none','low','medium','high'] as const;
+const effortLabels=['None','Mild','Medium','High'] as const;
+function modelDisplayName(name:string){
+ const value=shortModel(name);
+ const label=(value.split(/\s+·\s+/).at(-1)??value).split(/[\\/]/).at(-1)??value;
+ return label.replace(/\.(?:gguf|ggml|safetensors|bin|pth|pt)$/i,'')
+  .replace(/[-_. ](?:UD[-_. ]+)?(?:I?Q\d[A-Z0-9_]*|BF16|F16|F32|FP16|FP32|INT[48])(?:[-_. ]+(?:S|M|L|XL|XS|XXS|K|UD))*$/i,'')
+  .replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()||'Select model';
+}
 const FAV_KEY='horizon.favoriteModels';
 function loadFavorites():any[]{try{const raw=localStorage.getItem(FAV_KEY);return raw?JSON.parse(raw):[];}catch{return[];}}
 function extractSizeLabel(name:string):string|null{const m=name.match(/(?:^|[-_ /])(\d+(?:\.\d+)?)\s*([bBmM])(?:[-_ /.]|$)/);return m?m[1]+m[2].toUpperCase():null;}
 function extractQuantLabel(filename:string):string{const m=filename.match(/(Q\d+(?:_[A-Z0-9]+)*|IQ\d+(?:_[A-Z0-9]+)*|F16|F32|BF16)/i);return m?m[1].toUpperCase():filename;}
 
-export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking,onThinking,onOpenSettings,disabled=false}:{[key:string]:any}){
+export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking,reasoningEffort,onEffort,onOpenSettings,disabled=false}:{[key:string]:any}){
  const [open,setOpen]=useState(false);
  const [tab,setTab]=useState<'device'|'discover'|'favorites'|'cloud'>('device');
  const [subView,setSubView]=useState<'list'|'quants'|'card'>('list');
- const [effort,setEffort]=useState(false);
+
  const [position,setPosition]=useState<any>({});
  const [query,setQuery]=useState('');
  const [catalog,setCatalog]=useState<any[]>([]);
@@ -29,6 +38,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
 
  const selected=models.find((item:any)=>item.id===model&&item.providerId===providerId);
  const supported=selected?.capabilities?.includes('thinking')||['native','summary'].includes(selected?.reasoningMode);
+ const effortIndex=Math.max(0,effortLevels.indexOf(reasoningEffort??(thinking?'medium':'none')));
  const unknown=selected?.capabilitiesKnown===false;
 
  useEffect(()=>{try{localStorage.setItem(FAV_KEY,JSON.stringify(favorites));}catch{}},[favorites]);
@@ -137,9 +147,8 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
   const current=model===item.id&&providerId===item.providerId;
   const sizeBadge=extractSizeLabel(item.name);
   return <div className={'model-big-row'+(current?' selected':'')} role="option" aria-selected={current} key={item.providerId+item.id} onClick={()=>{if(!current){onChange(item);setOpen(false);}}}>
-   <ProviderLogo name={item.name} publisher={item.providerName}/>
    <div className="model-big-info">
-    <div className="model-big-title"><strong>{shortModel(item.name)}</strong>{sizeBadge&&<span className="model-size-pill">{sizeBadge}</span>}{current&&<Check size={14} className="model-check-accent"/>}</div>
+    <div className="model-big-title"><span className="model-name-badge"><ProviderLogo name={item.name} publisher={item.providerName} modelId={item.id}/><strong>{modelDisplayName(item.name)}</strong></span>{sizeBadge&&<span className="model-size-pill">{sizeBadge}</span>}{current&&<Check size={14} className="model-check-accent"/>}</div>
     <small>{item.providerName}</small>
     <span className="capabilities">{item.capabilities?.includes('thinking')&&<span>Thinking</span>}{item.capabilities?.includes('vision')&&<span><Eye size={11}/>Vision</span>}{item.capabilities?.includes('tools')&&<span><Wrench size={11}/>Tools</span>}</span>
    </div>
@@ -148,12 +157,10 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
  };
 
  const renderDiscoverRow=(item:any)=>{
-  const sizeBadge=extractSizeLabel(item.name);
   const fits=budget==null||item.estimatedWeightGiB==null||item.estimatedWeightGiB<=budget;
   return <div className="model-big-row" key={item.id} onClick={()=>void openQuants(item)}>
-   <ProviderLogo name={item.name} publisher={item.publisher}/>
    <div className="model-big-info">
-    <div className="model-big-title"><strong>{item.name}</strong>{sizeBadge&&<span className="model-size-pill">{sizeBadge}</span>}<span className={'model-compat-icon '+(fits?'compatible':'incompatible')} title={fits?'Compatible with your system':'Exceeds system budget'}>{fits?<CheckCircle2 size={14}/>:<AlertTriangle size={14}/>}</span></div>
+    <div className="model-big-title"><span className="model-name-inline"><ProviderLogo name={item.name} publisher={item.publisher} modelId={item.id} basePublisher={item.basePublisher}/><strong>{modelDisplayName(item.name)}</strong></span><span className={'model-compat-icon '+(fits?'compatible':'incompatible')} title={fits?'Compatible with your system':'Exceeds system budget'}>{fits?<CheckCircle2 size={14}/>:<AlertTriangle size={14}/>}</span></div>
     <small>{item.publisher}{item.estimatedWeightGiB!=null?' · ~'+item.estimatedWeightGiB.toFixed(1)+' GB':''}</small>
    </div>
    {renderActionControls(item,'discover:'+item.id,false)}
@@ -171,10 +178,8 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
    setPosition({left:Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width)),...(above?{bottom:window.innerHeight-rect.top+8,maxHeight:Math.min(620,rect.top-20)}:{top:rect.bottom+8,maxHeight:Math.min(620,window.innerHeight-rect.bottom-20)}),width});
    if(!open){setQuery('');setSubView('list');setMenuFor(null);void onRefresh?.();}
    setOpen(!open);
-   setEffort(false);
   }}>
-   <span className="model-name">{selected?shortModel(selected.name):'Select model'}</span>
-   {supported&&<span className="model-mode-label">{thinking?'Thinking':'Fast'}</span>}
+   <span className="model-name-badge">{selected&&<ProviderLogo name={selected.name} publisher={selected.providerName} modelId={selected.id}/>}<span className="model-name">{selected?modelDisplayName(selected.name):'Select model'}</span>{supported&&<span className="model-mode-label">{effortLabels[effortIndex]}</span>}</span>
    <ChevronDown size={14}/>
   </button>
 
@@ -242,9 +247,10 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
       </>}
      </div>
 
-     {selected&&tab==='device'&&<div className="model-effort">
-      <button className="effort-toggle" aria-expanded={effort} onClick={()=>setEffort(!effort)}><span>Effort mode</span><small>{supported?(thinking?'Thinking':'Fast'):unknown?'Not checked':'Unavailable'}</small>{effort?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>
-      {effort&&(supported?<div role="group" aria-label="Effort mode"><button aria-pressed={!thinking} onClick={()=>onThinking(false)}>Fast{!thinking&&<Check size={14}/>}</button><button aria-pressed={!!thinking} onClick={()=>onThinking(true)}>Thinking{thinking&&<Check size={14}/>}</button></div>:<p className="form-note">{unknown?'Model capabilities have not been reported. Refresh models to check them.':'This model does not support a thinking control.'}</p>)}
+     {selected&&(tab==='device'||tab==='cloud')&&<div className="model-effort">
+      <label className="effort-slider"><span>Effort mode <strong>{supported?effortLabels[effortIndex]:unknown?'Not checked':'Unavailable'}</strong></span><input type="range" aria-label="Reasoning effort" aria-valuetext={effortLabels[effortIndex]} min={0} max={3} step={1} value={effortIndex} disabled={!supported||disabled} onChange={event=>onEffort(effortLevels[Number(event.target.value)])}/></label>
+      <div className="effort-scale">{effortLabels.map((label,index)=><button key={label} type="button" aria-pressed={index===effortIndex} disabled={!supported||disabled} onClick={()=>onEffort(effortLevels[index])}>{label}</button>)}</div>
+      {!supported&&<p className="form-note">{unknown?'Refresh models to check reasoning support.':'This model does not report a reasoning control.'}</p>}
      </div>}
     </>}
 
@@ -274,8 +280,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
 
     {subView==='card'&&<div className="model-card-view">
      <div className="model-card-header">
-      <ProviderLogo name={activeModel?.name} publisher={activeModel?.publisher??activeModel?.providerName}/>
-      <div><strong>{activeModel?.name}</strong><small>{activeModel?.publisher??activeModel?.providerName??activeModel?.id}</small></div>
+      <div><span className="model-name-inline"><ProviderLogo name={activeModel?.name} publisher={activeModel?.publisher??activeModel?.providerName} modelId={activeModel?.id} basePublisher={activeModel?.basePublisher}/><strong>{modelDisplayName(activeModel?.name??'')}</strong></span><small>{activeModel?.publisher??activeModel?.providerName??activeModel?.id}</small></div>
      </div>
      {quantsLoading&&<p className="empty-note"><Loader2 size={14} className="spin"/> Loading model card…</p>}
      {sourceInfo&&<div className="model-detail-grid">

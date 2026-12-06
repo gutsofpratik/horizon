@@ -15,6 +15,7 @@ export function capabilityOf(tool:Tool):Capability|null{
 }
 export function requiresComputerVision(name:string){return name.startsWith('computer_')&&!/^computer_(?:ocu_list_apps$|windows$|focus_window$|open_application$|clipboard_|window_|ui_)/.test(name);}
 export function executionEnvironmentBlocker(ctx:ToolContext){
+ if(ctx.app.runtime?.localWorkerEnabled===false)return {allowed:false,code:'NATIVE_RUNTIME_UNAVAILABLE',reason:'This operation has no native Windows implementation.'};
  if(ctx.executionEnvironmentId){
   const selected=ctx.app.store.get('execution_environments',ctx.executionEnvironmentId);
   if(!selected)return {allowed:false,code:'ENVIRONMENT_NOT_FOUND',reason:'The selected isolated execution environment was removed. Choose an existing environment in Settings; no host or Docker fallback was attempted.'};

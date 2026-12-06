@@ -1,3 +1,4 @@
+import {installationVerified,rememberInstallation} from './installation-stamp.ts';
 import {registerOwnedProcess} from './managed-process.ts';
 import {spawn,execFile,type ChildProcess} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -15,7 +16,7 @@ export class DocumentRuntime {
  readonly python:string;
  constructor(private app:AppContext){this.python=join(resolve(app.dataDirectory),'documents','python',process.platform==='win32'?'Scripts/python.exe':'bin/python');}
  get ready(){return this.status==='ready';}
- availability(){return this.stopped?'Document runtime is shutting down':this.status==='failed'?'The local document runtime needs setup: '+this.error:null;}
+ availability(){return this.stopped?'Document runtime is shutting down':null;}
  snapshot(){return {ready:this.ready,status:this.status,backend:'local-python',docker_required:false,error:this.error||undefined,log:this.log.slice(-1500)};}
  async prepare(){
   if(this.stopped)throw fail('CANCELLED','Document runtime is shutting down');if(this.ready)return;if(this.setup)return this.setup;
@@ -35,7 +36,12 @@ export class DocumentRuntime {
  private async install(){
   this.status='installing';this.error='';
   const probe='import reportlab,pypdf,pandas,matplotlib,PIL,pypdfium2; print("ready")';
-  try{await this.command(this.python,['-I','-c',probe],{timeout:30000});this.status='ready';return;}catch{}
+  const requirements=join(this.app.root,'runtime','worker','pdf-requirements.txt');
+  const stamp=join(resolve(this.app.dataDirectory),'documents','verified.json');
+  const runtimeFiles=[this.python,requirements];
+  if(await installationVerified(stamp,probe,runtimeFiles)){this.status='ready';return;}
+  const markReady=async()=>{await rememberInstallation(stamp,probe,runtimeFiles);this.status='ready';};
+  try{await this.command(this.python,['-I','-c',probe],{timeout:30000});await markReady();return;}catch{}
   await mkdir(join(resolve(this.app.dataDirectory),'documents'),{recursive:true});
   // A venv launcher can still exist after its base interpreter was removed.
   // Check that it actually runs before reusing it for dependency installation.
@@ -46,10 +52,10 @@ export class DocumentRuntime {
    await this.command(base,['-I','-m','venv',join(resolve(this.app.dataDirectory),'documents','python')],{timeout:120000});
    // Rebinding a broken venv preserves its installed packages; avoid an
    // unnecessary network installation when those packages already work.
-   try{await this.command(this.python,['-I','-c',probe],{timeout:30000});this.status='ready';return;}catch{}
+   try{await this.command(this.python,['-I','-c',probe],{timeout:30000});await markReady();return;}catch{}
   }
-  await this.command(this.python,['-I','-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--index-url','https://pypi.org/simple','-r',join(this.app.root,'runtime','worker','pdf-requirements.txt')],{timeout:300000});
-  await this.command(this.python,['-I','-c',probe],{timeout:30000});this.status='ready';
+  await this.command(this.python,['-I','-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--index-url','https://pypi.org/simple','-r',requirements],{timeout:300000});
+  await this.command(this.python,['-I','-c',probe],{timeout:30000});await markReady();
  }
  private kill(child:ChildProcess){if(!this.children.has(child))return;const supervisor=this.app.ephemeral.get('processSupervisor');if(supervisor){void supervisor.stopChild(child).catch((error:unknown)=>{this.error=(error as Error).message;});}else child.kill('SIGTERM');}
  private command(binary:string,args:string[],options:{timeout:number;cwd?:string;input?:string;signal?:AbortSignal;env?:Record<string,string>}):Promise<string>{

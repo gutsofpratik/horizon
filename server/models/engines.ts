@@ -1,3 +1,4 @@
+import {installationVerified,rememberInstallation} from '../runtime/installation-stamp.ts';
 import {registerOwnedProcess} from '../runtime/managed-process.ts';
 import type {AppContext} from '../app.ts';
 import {spawn,execFile} from 'node:child_process';
@@ -18,6 +19,14 @@ export class EngineEnvironment {
  }
  private async prepare(engine:string,device:string,inkling:boolean){
   this.profile=inkling?'inkling-vulkan':engine==='download'?'downloads':engine==='transformers'?'transformers':'python';
+  const home=join(this.dataRoot,'inference',this.profile);
+  const stamp=join(home,'verified.json');
+  const version=JSON.stringify([2,engine,device,process.platform,process.arch,inkling?inklingWheel:null]);
+  const assets=[this.python];
+  if(process.platform==='win32'&&engine==='llama.cpp')assets.push(join(home,'Lib','site-packages','llama_cpp','lib','llama.dll'));
+  if(engine==='transformers')assets.push(join(this.root,'runtime','models','requirements.txt'));
+  if(await installationVerified(stamp,version,assets)){this.status='ready';this.error='';return this.python;}
+  const markReady=async(path:string)=>{await rememberInstallation(stamp,version,assets);return path;};
   let needsCuda=device==='cuda';
   if(!inkling&&device==='auto'&&process.platform!=='darwin')try{await exec('nvidia-smi',['--query-gpu=name','--format=csv,noheader'],{windowsHide:true,timeout:8000,signal:this.signal});needsCuda=true;}catch{}
   let probe:string;
@@ -25,13 +34,13 @@ export class EngineEnvironment {
   else if(engine==='download')probe='import huggingface_hub;assert huggingface_hub.__version__=="2.2.0"';
   else if(engine==='transformers')probe='import torch,transformers,accelerate,psutil,lmformatenforcer;assert torch.__version__.split("+")[0]=="2.14.1";assert transformers.__version__=="5.19.0"'+(needsCuda?';assert torch.cuda.is_available(),"CUDA PyTorch cannot access the GPU; check the NVIDIA driver"':'');
   else{const module=engine==='mlx'?'mlx_lm':'llama_cpp';probe='import sys;sys.path.insert(0,'+JSON.stringify(join(this.root,'runtime/models'))+');import native_worker;import '+module+(engine==='mlx'?'':';assert '+module+'.__version__=="0.3.36"'+(needsCuda?';assert '+module+'.llama_supports_gpu_offload();assert "CUDA" in '+module+'.llama_print_system_info().decode()':''));}
-  try{await exec(this.python,['-c',probe],{windowsHide:true,timeout:30000,signal:this.signal});this.status='ready';this.error='';return this.python;}catch{}
+  try{await exec(this.python,['-c',probe],{windowsHide:true,timeout:30000,signal:this.signal});this.status='ready';this.error='';return markReady(this.python);}catch{}
   this.signal?.throwIfAborted();
   // Repair existing CUDA wheels without downloading/replacing the model runtime.
   if(engine==='llama.cpp'&&needsCuda){
-   try{await access(this.python);await this.installCudaLibraries();await this.run(this.python,['-c',probe]);this.status='ready';this.error='';return this.python;}catch{}
+   try{await access(this.python);await this.installCudaLibraries();await this.run(this.python,['-c',probe]);this.status='ready';this.error='';return markReady(this.python);}catch{}
   }
-  this.signal?.throwIfAborted();return this.install(engine,needsCuda,probe,inkling);
+  this.signal?.throwIfAborted();return markReady(await this.install(engine,needsCuda,probe,inkling));
  }
  private async run(command:string,args:string[]){
   this.signal?.throwIfAborted();

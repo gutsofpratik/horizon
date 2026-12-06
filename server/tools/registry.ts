@@ -1,6 +1,7 @@
 import {withWorkspaceWriteLock,mutatesWorkspace} from './workspace-lock.ts';
 import {retainToolOutput} from '../agent/output-store.ts';
 import {ensureCreationSkill} from '../skills/tool-guidance.ts';
+import {closeWindowsComputerUse} from '../runtime/windows-computer-use.ts';
 import {normalizeDirectArguments,toolFailureGuidance} from './reference.ts';
 import {lifecycle} from '../runtime/hooks.ts';
 import {recordTool} from './workflows.ts';
@@ -14,7 +15,7 @@ export class ToolError extends Error {constructor(public code:string,message:str
 export class ToolRegistry {
  tools=new Map<string,Tool>();pending=new Map<string,Promise<any>>();private temporary=new Map<string,any>();
  constructor(private app:AppContext){}
- releaseRun(runId:string){for(const key of this.temporary.keys())if(key.startsWith(runId+':'))this.temporary.delete(key);}
+ releaseRun(runId:string){closeWindowsComputerUse({app:this.app,runId});for(const key of this.temporary.keys())if(key.startsWith(runId+':'))this.temporary.delete(key);}
  register(tool:Tool){if(this.tools.has(tool.name))throw new Error(`Duplicate tool ${tool.name}`);tool.inputSchema??=z.toJSONSchema(tool.input,{io:'input'});this.tools.set(tool.name,tool);}
  catalog(){const raw=[...this.tools.values()].map(tool=>({name:tool.name,description:tool.description,inputSchema:tool.inputSchema??z.toJSONSchema(tool.input),requires:tool.requires,available:!tool.available?.(),unavailableReason:tool.available?.()??null,allowed_callers:tool.allowedCallers??['direct','programmatic','hook','replay'],defer_loading:true}));return categoryDefinitions(raw.map(tool=>({type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}}))).map(definition=>{const name=definition.function.name,members=raw.filter(tool=>groupForLeaf(tool.name)===name),tool=raw.find(tool=>tool.name===name)!;return {...tool,members:members.map(member=>member.name),inputSchema:definition.function.parameters,available:members.length?members.some(member=>member.available):tool.available,unavailableReason:members.length&&members.every(member=>!member.available)?members[0].unavailableReason:tool.unavailableReason};});}
  definitions(names?:string[],vision=false,ctx?:ToolContext){const scope=ctx??{app:this.app,conversationId:'',mode:'chat'} as ToolContext;const definitions=[...this.tools.values()].filter(tool=>(tool.name==='toolkit'||!names||names.includes(tool.name)||names.includes(groupForLeaf(tool.name)??''))&&decideTool(tool,scope,this.app.store.get('settings','main')??{}).allowed&&!tool.available?.()&&(vision||!requiresComputerVision(tool.name))).map(tool=>({type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema??z.toJSONSchema(tool.input)}}));return categoryDefinitions(definitions);}

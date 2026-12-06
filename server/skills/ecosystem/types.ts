@@ -11,6 +11,5 @@ export interface SkillPackage {
 }
 export interface PluginDescriptor {id:string;name:string;description:string;repository:string;revision:string;sourcePath:string;sourceFamily:string;license:{decision:LicenseDecision;label:string;reason?:string};skillIds:string[];components:{name:string;status:string}[];manifest:Record<string,unknown>;}
 export interface EcosystemManifest {version:1;sources:SourceDescriptor[];packages:SkillPackage[];plugins?:PluginDescriptor[];generatedAt:string;}
-export interface Selection {skillIds:string[];reasons:Record<string,string>;skipped:{id:string;reason:string}[];}
 export interface SkillRelation {from:string;to:string;stage:'planning'|'implementation'|'debugging'|'verification'|'related';}
 export interface PackageInstallation {id:string;installed:boolean;enabled:boolean;version:string;packageRoot?:string;previousVersion?:string;}

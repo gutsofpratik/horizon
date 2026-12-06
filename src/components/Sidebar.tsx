@@ -8,7 +8,7 @@ import {api} from '../app/api';
 import {isDesktopEdition} from '../platform/edition';
 
 const profileIcons:any={spark:Sparkles,planet:Globe,leaf:Leaf,bolt:Zap,flower:Flower,moon:Moon,sun:Sun,orbit:Orbit};
-export function Sidebar({view,projects=[],conversations,selectedId,onView,onNew,onOpen,onSearch,onSettings,onProfiles,onToggle,onPin,onArchive,onDelete,userName,mode='chat',onMode,running}:{[key:string]:any}){
+export function Sidebar({view,projects=[],conversations,selectedId,onView,onNew,onOpen,onSearch,onSettings,onProfiles,onToggle,onPin,onArchive,onDelete,userName,mode='chat',onMode,running,modeLocked}:{[key:string]:any}){
  const [profile,setProfile]=useState<any>(null);const [profileMenu,setProfileMenu]=useState(false);const [projectsOpen,setProjectsOpen]=useState(true);const [recentsOpen,setRecentsOpen]=useState(true);
  useEffect(()=>{if(!profileMenu)return;const close=(event:PointerEvent)=>{if(!(event.target as Element).closest(".sidebar-footer"))setProfileMenu(false);};const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setProfileMenu(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};},[profileMenu]);
  useEffect(()=>{let active=true;api('/profiles/status').then((value:any)=>{if(active)setProfile(value.profile??value.activeProfile);}).catch(()=>{});return()=>{active=false;};},[]);
@@ -18,7 +18,7 @@ export function Sidebar({view,projects=[],conversations,selectedId,onView,onNew,
  return <aside className="sidebar">
   <div className="sidebar-brand"><button className="icon-button" aria-label="Hide sidebar" onClick={onToggle}><PanelLeftClose size={18}/></button><button className="brand openclaude-brand" aria-label="Horizon" onClick={onNew}>Horizon</button></div>
   <nav>
-   <WorkspaceSwitcher mode={mode} onChange={onMode} disabled={running}/>
+   {!modeLocked&&<WorkspaceSwitcher mode={mode} onChange={onMode} disabled={running}/>}
    <button className="sidebar-search" aria-label="Search conversations" onClick={onSearch}><Search size={14}/><span>Search</span><kbd>Ctrl K</kbd></button>
    <button className="new-chat nav-item" aria-label="New chat" onClick={onNew}><Plus size={18}/><span>New chat</span></button>
    <button className={`nav-item ${view==='artifacts'?'selected':''}`} onClick={()=>onView('artifacts')}><Shapes size={18}/>Artifacts</button>

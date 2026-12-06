@@ -103,7 +103,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
 
 
- const picker=<ModelPicker settings={settings} onSettings={onSettings} onOpenSettings={onOpenSettings} memoryEnabled={memoryEnabled} onMemoryChange={onMemoryChange} disabled={running} thinking={settings.thinking} onThinking={(thinking:boolean)=>onSettings({...settings,thinking})} models={models} model={settings.model} providerId={settings.providerId} onChange={onModel} onRefresh={onRefresh}/>;
+ const picker=<ModelPicker onSettings={onSettings} onOpenSettings={onOpenSettings} memoryEnabled={memoryEnabled} onMemoryChange={onMemoryChange} disabled={running} thinking={settings.thinking} reasoningEffort={settings.reasoningEffort} onEffort={(reasoningEffort:string)=>onSettings({...settings,reasoningEffort,thinking:reasoningEffort!=='none'})} models={models} model={settings.model} providerId={settings.providerId} onChange={onModel} onRefresh={onRefresh}/>;
 
 
 
@@ -167,7 +167,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
 
 
- <div className="composer-bottom"><div className="composer-actions"><button ref={menuAnchor} className="icon-button add-button" aria-label="Add files, skills, and tools" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Plus size={19}/></button>{!incognito&&workspaceMode(settings.accessMode)!=='code'&&<div className="composer-chat-work-switch" data-active={activeMode} role="group" aria-label="Mode switch"><span className="switch-thumb" aria-hidden="true"/><button type="button" className={activeMode==='chat'?'active':''} disabled={running} onClick={()=>onSettings({...settings,accessMode:'chat',composerMode:'chat'})}>Chat</button><button type="button" className={activeMode==='cowork'?'active':''} disabled={running} onClick={()=>onSettings({...settings,accessMode:'cowork',composerMode:'chat'})}>Work</button></div>}{workspaceMode(settings.accessMode)!=='chat'&&<ApprovalModePicker compact settings={settings} onSettings={onSettings} running={running}/>}
+ <div className="composer-bottom"><div className="composer-actions"><button ref={menuAnchor} className="icon-button add-button" aria-label="Add files, skills, and tools" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Plus size={19}/></button>{layout==='welcome'&&!incognito&&workspaceMode(settings.accessMode)!=='code'&&<div className="composer-chat-work-switch" data-active={activeMode} role="group" aria-label="Mode switch"><span className="switch-thumb" aria-hidden="true"/><button type="button" className={activeMode==='chat'?'active':''} disabled={running} onClick={()=>onSettings({...settings,accessMode:'chat',composerMode:'chat'})}>Chat</button><button type="button" className={activeMode==='cowork'?'active':''} disabled={running} onClick={()=>onSettings({...settings,accessMode:'cowork',composerMode:'chat'})}>Work</button></div>}{workspaceMode(settings.accessMode)!=='chat'&&<ApprovalModePicker compact settings={settings} onSettings={onSettings} running={running}/>}
 
 
 

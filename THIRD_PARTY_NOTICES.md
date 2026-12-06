@@ -66,5 +66,5 @@ Horizon code remains subject to the repository license.
 ## Agent and managed worker integrations
 
 - CopilotKit Runtime and AG-UI package versions and dependency metadata are recorded in the npm lockfile.
-- The Linux x64 worker includes the GenOffice 0.13.886 document engine, distributed under Apache-2.0. The worker includes the upstream LICENSE and NOTICE.
-- The worker includes Open Computer Use 1.1.6, distributed under MIT. Its upstream license is included in the image.
+- The Windows runtime pack and Linux x64 worker include the GenOffice 0.13.886 document engine and its upstream Apache-2.0 LICENSE and NOTICE.
+- The Windows runtime pack and Linux worker include Open Computer Use 1.1.6 and its MIT license.

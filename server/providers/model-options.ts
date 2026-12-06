@@ -35,7 +35,7 @@ export function validateModelOptions(provider:Provider){
 export function reasoningOptions(request:GenerateRequest,options?:ProviderModelOptions){
  if(!options||options.thinkingControl==='provider-default')return {};
  const fast=request.thinking===false;
- const effort=fast?options.fastEffort:options.effort;
+ const effort=fast?options.fastEffort:request.reasoningEffort&&request.reasoningEffort!=='none'?request.reasoningEffort:options.effort;
  switch(options.thinkingControl){
   case 'anthropic-adaptive':return {thinking:fast&&options.supportsDisable?{type:'disabled'}:{type:'adaptive'},...(!(fast&&options.supportsDisable)?{output_config:{effort}}:{})};
   case 'anthropic-budget':{
@@ -46,8 +46,8 @@ export function reasoningOptions(request:GenerateRequest,options?:ProviderModelO
   }
   case 'gemini-budget':return {thinkingConfig:{includeThoughts:options.includeSummary,thinkingBudget:fast&&options.supportsDisable?0:options.budgetTokens??-1}};
   case 'gemini-level':return {thinkingConfig:{includeThoughts:options.includeSummary,thinkingLevel:effort}};
-  case 'responses-effort':return {reasoning:{effort,...(options.includeSummary?{summary:'auto'}:{})}};
-  case 'chat-effort':return {reasoning_effort:effort};
+  case 'responses-effort':return {reasoning:{effort:fast&&options.supportsDisable?'none':effort,...(options.includeSummary?{summary:'auto'}:{})}};
+  case 'chat-effort':return {reasoning_effort:fast&&options.supportsDisable?'none':effort};
  }
 }
 export function omitSampling(options?:ProviderModelOptions){return !!options?.omitTemperature||options?.thinkingControl==='anthropic-adaptive'||options?.thinkingControl==='anthropic-budget';}

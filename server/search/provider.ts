@@ -3,6 +3,7 @@ import {searchDuckDuckGo} from './duckduckgo.ts';
 import {externalSearchProviders,searchExternal} from './external.ts';
 import {createHash} from 'node:crypto';
 import {randomUUID} from 'node:crypto';import {isIP} from 'node:net';import type {AppContext} from '../app.ts';import {ToolError} from '../tools/registry.ts';
+export const LOCAL_SEARXNG_URL='http://127.0.0.1:8081';
 const plain=(text:any)=>String(text??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 export function normalizeSearch(body:any,limit:number):any[]{const seen=new Set<string>();const results=[];for(const item of body.results??[]){let url:URL;try{url=new URL(item.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)continue;}catch{continue;}url.hash='';if(seen.has(url.href))continue;seen.add(url.href);results.push({source_id:randomUUID(),title:plain(item.title).slice(0,500),url:url.href,excerpt:plain(item.content).slice(0,2000),retrieved_at:new Date().toISOString()});if(results.length>=limit)break;}return results;}
 export function publicAddress(address:string):boolean{
@@ -24,7 +25,7 @@ export async function searchWeb(app:AppContext,query:string,limit=5,timeRange='a
  if(!['auto','searxng','duckduckgo',...externalSearchProviders].includes(mode))throw new ToolError('SEARCH_CONFIGURATION','Select a valid search provider in Settings');
  const key='search:'+JSON.stringify([mode,mode==='duckduckgo'?null:settings.searchUrl,settings.searchApiUrl,createHash('sha256').update(settings.searchApiKeys?.[mode]??settings.searchApiKey??'').digest('hex'),query,limit,timeRange,page,settings.searchLanguage??'en',settings.safeSearch??1]);const cached=app.ephemeral.get(key);
  if(cached&&Date.now()-cached.time<300000)return {...cached.data,cached:true};
- let body:any,provider=mode==='duckduckgo'?'https://html.duckduckgo.com':String(settings.searchUrl||'http://127.0.0.1:8081'),fallback=false,paginationSupported=true;
+ let body:any,provider=mode==='duckduckgo'?'https://html.duckduckgo.com':(String(settings.searchUrl??'').trim()||LOCAL_SEARXNG_URL),fallback=false,paginationSupported=true;
  const makeSignal=(timeout:number)=>signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout);
  try{
   if(externalSearchProviders.includes(mode)){const result=await searchExternal(settings,query,limit,timeRange,makeSignal(20000),page);body=result.body;provider=result.provider;paginationSupported=result.paginationSupported;}

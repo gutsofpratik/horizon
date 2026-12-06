@@ -2,7 +2,7 @@
 
 Generated from the registered tool schemas. Examples are templates, not executed operations. Live guidance applies current permissions, installed skills and runtime availability; this document does not grant access.
 
-Call the offered function directly with its named fields. Do not wrap parameters in toolkit, category or arguments. The application supplies relevant tools and automatically loads creation guidance. Use discover_tools only when an operation is missing; do not repeat discovery before doing the task. Keep successful results and correct only the failed fields. Observe permission and plan-approval gates.
+Call the offered function directly with its named fields. Do not wrap parameters in toolkit, category or arguments. The application supplies relevant tools. Skills enter the conversation through explicit selection, mentions, or a concrete tool requirement. Use discover_tools only when an operation is missing; do not repeat discovery before doing the task. Keep successful results and correct only the failed fields. Observe permission and plan-approval gates.
 
 For the added GenOffice and Open Computer Use actions, see [Horizon runtime integrations](HORIZON_RUNTIME_INTEGRATIONS.md). Their current schemas are available through Horizon’s tool discovery.
 

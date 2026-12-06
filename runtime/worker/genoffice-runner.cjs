@@ -1,6 +1,7 @@
 const {readFileSync}=require('node:fs');
-process.resourcesPath='/opt/GenOffice/resources';
-const {executeOffice}=require('/opt/GenOffice/resources/cli/worker-api.cjs');
+const {join}=require('node:path');
+process.resourcesPath=process.env.HORIZON_GENOFFICE_RESOURCES??'/opt/GenOffice/resources';
+const {executeOffice}=require(join(process.resourcesPath,'cli','worker-api.cjs'));
 
 async function main(){
  const request=JSON.parse(readFileSync(0,'utf8'));

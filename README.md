@@ -5,8 +5,8 @@
 ## What's new in v1.0.0
 
 - **CopilotKit agent runtime.** Built-in conversations use CopilotKit and AG-UI to stream model responses and pass tool calls through Horizon’s permission checks and task-specific tool selection.
-- **GenOffice document tools.** 28 actions on the managed worker cover Word documents, spreadsheets, presentations, and PDFs. You can edit charts and formulas, replace or delete slides, fill PDF forms, and convert files between supported formats.
-- **Open Computer Use.** Nine actions let the agent inspect running apps on the managed desktop and interact with their windows using clicks, scrolling, dragging, and keyboard input.
+- **GenOffice document tools.** The Windows package uses the native GenOffice engine for Word documents, spreadsheets, presentations, and PDFs. You can edit charts and formulas, replace or delete slides, fill PDF forms, and convert files between supported formats.
+- **Open Computer Use.** Nine actions let the agent inspect running apps on the Windows desktop and interact with their windows using clicks, scrolling, dragging, and keyboard input.
 - **Browser hardening.** The browser control connection stays private to the process. Browsing from the managed worker blocks private network and loopback addresses.
 - **Artifact saving and document search.** New artifacts and revisions save in a single operation. Research tasks can search the configured provider for public PDF, Word, and PowerPoint files.
 - **Chat, Work, and Code workspaces.** The sidebar lets you switch between conversation and tutoring, file-based work, and repository-focused coding. Each conversation remembers its workspace and guidance style.
@@ -72,7 +72,7 @@ Choose the package for your operating system from the release assets. Models, su
 
 ### Windows
 
-Use the installer for shortcuts and a managed installation. The portable ZIP runs from its extracted folder; launching its executable without the bundled backend will fail. Docker is optional for isolated workloads and is not required for local Office/PDF generation.
+Use the installer for shortcuts and a managed installation. The portable ZIP runs from its extracted folder; launching its executable without the bundled backend will fail. The Windows app uses native runtimes for inference, Office and PDF, browser, terminal, and computer use.
 
 ### macOS
 
@@ -100,7 +100,7 @@ Horizon can load a local model or connect to a hosted provider. Start in **Setti
 
 ### Horizon Skills
 
-Skills give Horizon reusable instructions for tasks like editing documents, researching a topic, or reviewing code. Open **Customize → Skills** to browse discoverable skills or import a package. The public catalog includes downloadable skill ZIPs, source provenance, and license notices. Workflows that call tools still need the relevant runtime and permissions. [Horizon Skills catalog](https://github.com/gutsofpratik/Horizon-Skills)
+Skills give Horizon reusable instructions for tasks like editing documents, researching a topic, or reviewing code. Open **Customize → Skills** to browse or import a package. Include a skill in the chat, select an assistant with a skill bundle, or mention a skill by name to use it. Creation tools load their required workflow when called. The public catalog includes downloadable skill ZIPs, source provenance, and license notices. [Horizon Skills catalog](https://github.com/gutsofpratik/Horizon-Skills)
 
 ## Examples of work you can do
 
@@ -182,7 +182,7 @@ The toolkit contains **337 concrete operations across 373 registered functions**
 | Terminal and connections | Manage owned background jobs, cancel scoped processes, inspect/set session environments and reconnect/disconnect saved MCP connections without deleting credentials. |
 | Tasks | Create, update, list and cancel persistent tasks scoped to the current conversation. |
 
-Runtime readiness is separate from tool registration. **Tesseract is optional and must be installed with the required language data for OCR. News and image search require configured SearXNG. Transcription requires your selected compatible provider and model.** Media inspection/conversion requires the relevant ffprobe/FFmpeg runtime. The built-in model loader remains available for local chat; a local chat model does not automatically supply transcription or OCR. New native desktop operations require a rebuilt desktop binary and restart. Availability does not imply that every native action has been exercised on every platform.
+Runtime readiness is separate from tool registration. **Tesseract is optional and must be installed with the required language data for OCR. Web search is enabled by default. Automatic uses an available SearXNG endpoint and falls back to DuckDuckGo for general web search. News and image search require a reachable SearXNG endpoint. Windows startup uses native services and never starts Docker. Transcription requires your selected compatible provider and model.** Media inspection/conversion requires the relevant ffprobe/FFmpeg runtime. The built-in model loader remains available for local chat; a local chat model does not automatically supply transcription or OCR. New native desktop operations require a rebuilt desktop binary and restart. Availability does not imply that every native action has been exercised on every platform.
 
 ### Chat, context and memory
 
@@ -216,7 +216,7 @@ Create HTML, SVG, Markdown, diagrams and source artifacts. Ordinary artifact_sav
 - The separate local Python PDF worker handles PDF creation, extraction, inspection and supported page edits. Visual overlays are not secure redaction.
 - Required creation workflows load before actions. Returned files have real download identities. Unsupported operations and missing runtimes produce explicit errors.
 
-OfficeCLI and PDF dependencies may require first-use setup and network access. Settings exposes installation/readiness diagnostics. **Docker is optional for isolated execution/virtual desktop/search workloads, not required for the local Office/PDF workflows.**
+Windows starts the native runtimes once per launch behind the Horizon shimmer. Missing OfficeCLI, PDF and selected local-model dependencies are downloaded automatically. Verified installations reuse their saved validation. Settings shows service errors if any runtime needs attention.
 
 ### Browser, terminal and computer
 
@@ -307,7 +307,7 @@ The package builder uses a fresh isolated stage, pinned dependency hashes and pa
 | Tool error or unavailable operation | Read the returned named-field/runtime error; install its dependency or change to a backend that supports it. Do not repeat discovery endlessly. |
 | Office generation fails | Check OfficeCLI diagnostics/version. A skill alone does not install OfficeCLI. |
 | PDF operation fails | Check the local PDF runtime and registered file scope. Docker is not its required fallback. |
-| Docker runtime unavailable | Start Docker and prepare the optional sandbox; ordinary chat/local documents remain separate. |
+| A Windows runtime failed to start | Open Settings → Runtime to see which service needs attention. |
 | Profile switch fails | Keep the whole portable folder together; profile switching needs the desktop native restart permission. |
 | Model is slow | Inspect prompt-processing versus generation metrics, GPU offload, KV cache and available RAM/VRAM. Weight-file size is not total runtime memory. |
 

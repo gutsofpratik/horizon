@@ -11,7 +11,7 @@ import {canAccessArtifact,requestedArtifactRevision} from '../artifacts/access.t
 import {explicitFileTask} from './request-intent.ts';
 import {normalizeTaskText} from './intent-text.ts';
 
-export const DIRECT_TOOL_POLICY=`Tool use: call the offered function directly with its named fields. Do not wrap it in toolkit, name, arguments, or an extra action unless that function's own schema requires action. The application selects task-relevant tools and loads creation skills automatically.
+export const DIRECT_TOOL_POLICY=`Tool use: call the offered function directly with its named fields. Do not wrap it in toolkit, name, arguments, or an extra action unless that function's own schema requires action. The application selects task-relevant tools. Concrete creation tools handle their required guidance.
 Use the exact schemas already supplied. Do not discover or load a skill again just to start. discover_tools is only for a missing operation, not preparation for every call.
 Only task-relevant tools are accessible. Discovery supplies additional exact schemas within this task; it cannot grant new permissions. Explicit Browser/Computer selections take precedence. Preserve successful results, inspect fresh references after page/window changes, and correct the failed fields instead of restarting discovery.
 Excel: spreadsheet_create → spreadsheet_edit for design → spreadsheet_inspect → return the final XLSX. PDF/Word: document_create with format and blocks → return the real file. Presentations: slides_create → slides_inspect/edit when needed → return the PPTX.

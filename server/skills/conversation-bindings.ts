@@ -8,7 +8,7 @@ import {loadCatalog} from './catalog.ts';
 
 export type SkillBinding='auto'|'include'|'exclude';
 export const bundledAssistants=[
- {id:'general',name:'General',description:'Use installed skills when relevant.',skillIds:[]},
+ {id:'general',name:'General',description:'General conversation and tools.',skillIds:[]},
  {id:'office',name:'Office',description:'Documents, workbooks and presentations.',skillIds:['openclaude-document-workflow','openclaude-spreadsheet-workflow','openclaude-presentation-workflow']},
  {id:'pdf',name:'PDF',description:'Create, inspect and revise PDF documents.',skillIds:['openclaude-document-workflow']},
  {id:'coding',name:'Coding',description:'Inspect projects and verify code changes.',skillIds:['horizon-coding-workflow','horizon-verification-workflow']},

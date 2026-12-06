@@ -1,5 +1,6 @@
 import {ensureBuiltinProvider} from './builtin-provider.ts';
 import {discoverModelCatalog} from './catalog.ts';
+import {modelPublisherIcon} from './publisher-icons.ts';
 import {registerModelDownloads} from './downloads.ts';
 import {registerInferenceApi} from './api-server.ts';
 import {registerOwnedProcess} from '../runtime/managed-process.ts';
@@ -91,17 +92,6 @@ export class ModelRuntime {
 export function registerModelRuntime(app:any,context:AppContext){
  const runtime=new ModelRuntime(context.root,'worker.py',()=>context.store.get('settings','main')?.modelDefaults??{},context),downloads=new ModelRuntime(context.root,'download_worker.py',()=>({}),context);context.ephemeral.set('modelRuntime',runtime);registerInferenceApi(app,context,runtime);registerModelDownloads(app,context);app.addHook('onClose',async()=>{await Promise.all([runtime.shutdown(),downloads.shutdown()]);});
  ensureBuiltinProvider(context.store);
- app.addHook('onListen',async()=>{
-  const settings=context.store.get('settings','main');
-  const entry=settings?.providerId==='builtin'?context.store.get('local_models',settings.model):undefined;
-  if(!entry)return;
-  const startup={status:'installing'};
-  context.ephemeral.set('startupInference',startup);
-  void runtime.prepareEnvironment(entry,undefined,AbortSignal.timeout(300000)).then(
-   ()=>{startup.status='ready';},
-   (error:unknown)=>{startup.status='failed';runtime.error=error instanceof Error?error.message:String(error);},
-  );
- });
  app.get('/api/model-library',async()=>({models:context.store.list('local_models').filter(model=>model.task!=='speech'),loaded:runtime.loaded,status:runtime.status,progress:runtime.progress,error:runtime.error,balance:runtime.balance}));
  app.get('/api/model-library/runtime-packs',async()=>({packs:runtimePacks().map(pack=>pack.id==='office'?{...pack,status:context.ephemeral.get('documentRuntime')?.status??'idle'}:pack),documents:context.ephemeral.get('documentRuntime')?.snapshot(),setup:{status:runtime.environment.status,log:runtime.environment.log,error:runtime.environment.error}}));
  app.post('/api/model-library/runtime-packs/:id/install',async(request:any)=>{const id=String(request.params.id);const pack=runtimePacks().find(pack=>pack.id===id);if(!pack?.installable)throw new Error(pack?.description??'Unknown runtime pack');if(id==='office'){const documents=context.ephemeral.get('documentRuntime');await documents.prepare();return documents.snapshot();}if(runtime.loaded||runtime.balance.active||runtime.balance.activating)throw new Error('Restart the app before replacing an inference runtime; a model is currently loaded or loading.');await runtime.environment.ensure('llama.cpp',id==='llama-cuda'?'cuda':'cpu');return {status:runtime.environment.status};});
@@ -110,6 +100,7 @@ export function registerModelRuntime(app:any,context:AppContext){
  app.post('/api/model-library/prepare',async(request:any)=>{const {providerId,model}=request.body;if(providerId!=='builtin')return runtime.unload();const entry=context.store.get('local_models',String(model));if(!entry)throw new Error('Model is not in the library');return runtime.select(entry);});
  app.post('/api/model-library/:id/select',async(request:any)=>{const entry=context.store.get('local_models',request.params.id);if(!entry)throw new Error('Model is not in the library');return runtime.select(entry);});
  app.get('/api/model-library/hardware',async()=>modelHardware());
+ app.get('/api/model-library/publisher-icon', async(request:any)=>({url:await modelPublisherIcon(String(request.query.publisher??''))}));
  app.get('/api/model-library/catalog',async(request:any)=>discoverModelCatalog(String(request.query.q??'').trim().slice(0,200),String(request.query.format??'gguf'),request.query.kind==='voice'?'voice':'chat',String(request.query.cursor??'').slice(0,4000)));
  app.post('/api/model-library/:id/configuration',async(request:any)=>{const model=context.store.get('local_models',request.params.id);if(!model)throw new Error('Model is not in the library');const configuration=validateModelSettings(request.body.configuration);return context.store.put('local_models',{...model,configuration});});
  app.get('/api/model-library/runtime',async()=>({transport:'private-stdio',platform:process.platform,arch:process.arch,engines:[{id:'llama.cpp',supported:true},{id:'mlx',supported:process.platform==='darwin'&&process.arch==='arm64'},{id:'transformers',supported:true}],setup:{status:runtime.environment.status,error:runtime.environment.error,log:runtime.environment.log}}));
@@ -125,7 +116,7 @@ export function registerModelRuntime(app:any,context:AppContext){
   const controller=new AbortController();reply.hijack();reply.raw.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});reply.raw.on('close',()=>{if(!reply.raw.writableEnded)controller.abort();});
   reply.raw.flushHeaders?.();const stopHeartbeat=startInferenceHeartbeat(reply.raw);
   const send=(data:any)=>{if(!reply.raw.destroyed)reply.raw.write('data: '+JSON.stringify(data)+'\n\n');};
-  try{const result=await runtime.generateFor(entry,{model:body.model,messages:body.messages,tools:body.tools??[],json:!!body.response_format,maxTokens:body.max_tokens,thinking:!!body.thinking,autoCompact:body.auto_compact===true,toolChoice:body.tool_choice,toolProtocol:body.tool_protocol==='envelope'?'envelope':undefined,cacheScope:typeof body.cache_scope==='string'?body.cache_scope.slice(0,200):undefined},event=>send({choices:[{index:0,delta:event.data}]}),controller.signal);send({choices:[{index:0,delta:{},finish_reason:result.finish_reason}],usage:result.usage??{prompt_tokens:result.inputTokens}});reply.raw.write('data: [DONE]\n\n');}catch(error){send({error:{message:(error as Error).message}});}finally{stopHeartbeat();reply.raw.end();}
+  try{const result=await runtime.generateFor(entry,{model:body.model,messages:body.messages,tools:body.tools??[],json:!!body.response_format,maxTokens:body.max_tokens,thinking:!!body.thinking,reasoningEffort:body.reasoning_effort,autoCompact:body.auto_compact===true,toolChoice:body.tool_choice,toolProtocol:body.tool_protocol==='envelope'?'envelope':undefined,cacheScope:typeof body.cache_scope==='string'?body.cache_scope.slice(0,200):undefined},event=>send({choices:[{index:0,delta:event.data}]}),controller.signal);send({choices:[{index:0,delta:{},finish_reason:result.finish_reason}],usage:result.usage??{prompt_tokens:result.inputTokens}});reply.raw.write('data: [DONE]\n\n');}catch(error){send({error:{message:(error as Error).message}});}finally{stopHeartbeat();reply.raw.end();}
  });
 }
 

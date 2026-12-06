@@ -364,3 +364,9 @@
 .model-cloud-panel{max-height:360px;overflow-y:auto;padding:8px 6px}
 
 .voice-inline{border:1px solid var(--line);background:var(--hover);border-radius:999px;padding:2px 3px 2px 9px;gap:7px;height:32px}.composer .voice-inline .voice-pause{width:25px;height:25px;background:transparent}.voice-inline[data-recording=false] .voice-wave{opacity:.45}
+
+.model-name-badge,.model-name-inline{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.model-name-badge{padding:2px 7px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2)}
+.model-name-badge>.provider-logo,.model-name-inline>.provider-logo{width:17px;height:17px;padding:0;border-radius:0;background:transparent}.model-name-badge>.provider-logo.inkling,.model-name-inline>.provider-logo.inkling{color:var(--brand)}
+.model-name-badge>.provider-logo img,.model-name-badge>.provider-logo svg,.model-name-inline>.provider-logo img,.model-name-inline>.provider-logo svg{display:block;width:100%;height:100%;object-fit:contain}.provider-logo-initial{font-size:11px;color:var(--muted)}
+.model-trigger>.model-name-badge{max-width:100%;overflow:hidden}.model-name-badge>strong,.model-name-inline>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

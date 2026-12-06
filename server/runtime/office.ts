@@ -1,3 +1,4 @@
+import {installationVerified,rememberInstallation} from './installation-stamp.ts';
 import {registerOwnedProcess} from './managed-process.ts';
 import {spawn,execFile,type ChildProcess} from 'node:child_process';
 import {mkdir,readFile,writeFile,rename,rm,chmod,stat,copyFile} from 'node:fs/promises';
@@ -76,7 +77,7 @@ export class OfficeRuntime {
  readonly binary:string;readonly asset?:[string,string];
  constructor(private app:AppContext){this.asset=assets[process.platform+'-'+process.arch];this.binary=join(resolve(app.dataDirectory),'officecli',OFFICECLI_VERSION,this.asset?.[0]??'unsupported-platform');}
  get ready(){return this.status==='ready';}
- availability(){return this.stopped?'OfficeCLI is shutting down':this.status==='failed'?'OfficeCLI setup required: '+this.error:null;}
+ availability(){return this.stopped?'OfficeCLI is shutting down':!this.asset?'OfficeCLI is unavailable on this platform':null;}
  snapshot(){return {ready:this.ready,status:this.status,downloadProgress:this.downloadProgress,backend:'officecli',version:this.version||undefined,pinned_version:OFFICECLI_VERSION,binary:this.binary,checksum:this.asset?.[1],docker_required:false,error:this.error||undefined,log:this.log.slice(-1500),limitations:['No PDF export; OfficeCLI HTML previews are provided.','Formula results depend on OfficeCLI function support and are not certified as Excel recalculation.']};}
  handles(operation:string,input:any,ctx?:ToolContext){return officeDocumentOperations.has(operation)||(operation==='document_create'&&input.format==='docx')||(operation==='document_extract'&&Boolean(ctx&&/\.(docx|xlsx|pptx)$/i.test(fileInContext(ctx,input.file_id).absolutePath)));}
  async prepare(){if(this.stopped)throw fail('CANCELLED','OfficeCLI is shutting down');if(this.ready)return;if(this.setup)return this.setup;this.setup=this.install().catch(error=>{this.status='failed';this.error=(error as Error).message;throw error;}).finally(()=>{this.setup=undefined;});return this.setup;}
@@ -84,6 +85,8 @@ export class OfficeRuntime {
  private async install(){
   this.status='installing';this.downloadProgress=null;this.error='';if(!this.asset)throw fail('OFFICE_PLATFORM_UNSUPPORTED','No pinned OfficeCLI binary for this platform');
   const directory=join(resolve(this.app.dataDirectory),'officecli',OFFICECLI_VERSION);await mkdir(directory,{recursive:true});
+  const stamp=join(directory,'verified.json');const versionKey='officecli:'+OFFICECLI_VERSION+':'+this.asset[1];
+  if(await installationVerified(stamp,versionKey,[this.binary])){this.version=OFFICECLI_VERSION;this.status='ready';return;}
   const valid=async()=>{try{return createHash('sha256').update(await readFile(this.binary)).digest('hex')===this.asset![1];}catch{return false;}};
   if(!await valid()){
    this.status='downloading';
@@ -97,7 +100,7 @@ export class OfficeRuntime {
     if(this.stopped)throw fail('CANCELLED','OfficeCLI setup cancelled');await writeFile(temporary,bytes,{flag:'wx'});await chmod(temporary,0o700);await rename(temporary,this.binary);
    }finally{clearTimeout(timeout);this.setupAbort=undefined;await rm(temporary,{force:true});}
   }
-  const version=(await this.command(['--version'],{timeout:15000})).trim();if(version!==OFFICECLI_VERSION)throw fail('OFFICE_VERSION_MISMATCH','Expected OfficeCLI '+OFFICECLI_VERSION+'; got '+version);this.version=version;this.downloadProgress=null;this.status='ready';
+  const version=(await this.command(['--version'],{timeout:15000})).trim();if(version!==OFFICECLI_VERSION)throw fail('OFFICE_VERSION_MISMATCH','Expected OfficeCLI '+OFFICECLI_VERSION+'; got '+version);await rememberInstallation(stamp,versionKey,[this.binary]);this.version=version;this.downloadProgress=null;this.status='ready';
  }
  private kill(child:ChildProcess){if(!this.children.has(child))return;const supervisor=this.app.ephemeral.get('processSupervisor');if(supervisor){void supervisor.stopChild(child).catch((error:unknown)=>{this.error=(error as Error).message;});}else child.kill('SIGTERM');}
  private command(args:string[],options:{timeout?:number;cwd?:string;input?:string;signal?:AbortSignal}={}):Promise<string>{

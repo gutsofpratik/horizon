@@ -1,6 +1,7 @@
 import {createReleaseStage,releaseFiles} from './payload.mjs';
 import {releaseTarget} from './build-paths.mjs';
 import {readWindowsLoader} from './windows-loader.mjs';
+import {bundleWindowsComputerUse,bundleWindowsGenOffice} from './windows-tool-packs.mjs';
 import {writeUpdateManifest} from './update-manifest.mjs';
 import {signingConfig,signRelease} from './signing.mjs';
 import {build} from 'esbuild';
@@ -50,6 +51,10 @@ for(const name of new Set(externalPackages)){
 await writeFile(join(backend,'package.json'),JSON.stringify({name:'horizon-desktop-backend',version,private:true,type:'module',license:'MIT',dependencies},null,2)+'\n');
 await run(process.execPath,[npm,'install','--omit=dev','--ignore-scripts','--no-audit','--no-fund'],{cwd:backend});
 for(const path of ['runtime','dist','dist-desktop'])await cp(path,join(backend,path),{recursive:true,filter:path=>!/(?:__pycache__|\.pyc$|train_lora\.py$|train_qlora\.py$|qlora\.py$)/.test(path)});
+await Promise.all([
+ bundleWindowsComputerUse({root,backend,arch:'x64',run}),
+ bundleWindowsGenOffice({root,backend,arch:'x64',run,npm})
+]);
 await mkdir(join(backend,'skills'),{recursive:true});
 for(const path of ['ecosystem','repository-catalog.json','official-plugin-catalog.json'])await cp(join(root,'skills',path),join(backend,'skills',path),{recursive:true,filter:file=>basename(file)!=='.env.example'});
 const catalog=JSON.parse(await readFile('skills/catalog.json','utf8'));const skills=[];for(const item of catalog.skills.filter(item=>/^ecosystem\//.test(item.bundledEntry??''))){const text=await readFile(join('skills',item.bundledEntry));skills.push({id:item.id,name:item.name,description:item.description,sourceFamily:'Horizon',builtIn:true,bundledEntry:item.bundledEntry,requirements:[],sha256:createHash('sha256').update(text).digest('hex')});}
@@ -85,11 +90,15 @@ for(const file of ['LICENSE','THIRD_PARTY_NOTICES.md'])await cp(file,join(stage,
 await cp('installer/Setup-Dependencies.ps1',join(stage,'Setup-Dependencies.ps1'));
 await writeFile(join(stage,'Setup-Dependencies.cmd'),'@echo off\r\npowershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup-Dependencies.ps1" -BrowserRuntime -Documents\r\npause\r\n');
 await writeFile(join(backend,'runtime-manifest.json'),JSON.stringify({version,node:process.version,python:inputs.python,transport:'private-stdio',modelsBundled:false},null,2)+'\n');
+await cp('README.md',join(stage,'README.md'));
+const payload=await releaseFiles(stage);
+if(process.argv.includes('--stage-only')){
+ console.log(JSON.stringify({stage}));
+ process.exit(0);
+}
 const nsisZip=await download(inputs.nsis,'nsis.zip'),nsisDir=join(cache,'nsis');await mkdir(nsisDir,{recursive:true});
 const nsis=await JSZip.loadAsync(await readFile(nsisZip));for(const entry of Object.values(nsis.files)){if(entry.dir)continue;if(entry.name.includes('..')||entry.name.startsWith('/'))throw new Error('Unsafe NSIS archive');const file=join(nsisDir,entry.name);await mkdir(dirname(file),{recursive:true});await writeFile(file,await entry.async('nodebuffer'));}
 const makensis=join(nsisDir,'nsis-3.11/makensis.exe');await access(makensis);
-await cp('README.md',join(stage,'README.md'));
-const payload=await releaseFiles(stage);
 await signRelease(join(stage,'Horizon.exe'),signing);
 await signRelease(join(stage,'Setup-Dependencies.ps1'),signing);
 const installer=join(out,'Horizon-'+version+'-windows-x64-setup.exe');

@@ -11,7 +11,6 @@ export async function migrateSkillReferences(..._:any[]){}
 export async function ecosystemPlugins(..._:any[]){return [];}
 export async function installEcosystemPlugin(..._:any[]):Promise<any>{throw Error('Desktop plugin bundles are not part of this web edition');}
 export function canonicalAlias(id:string){return id;}
-export function resolveTaskSkills(..._:any[]):any{return {skillIds:[],reasons:{},skipped:[]};}
 export const nativeBindingInstructions='Use only the actual offered web-edition functions. Supply complete typed argument objects and observed IDs. Skills do not add native desktop capabilities or bypass approvals.';
 export function nativeToolResource(registry:any,name:string,ctx:any){const tool=registry.tools.get(name);if(!tool)throw Error('Unknown offered web operation');const permission=decideTool(tool,ctx,ctx.app.store.get('settings','main')??{});if(!permission.allowed)throw Error(permission.reason);return {tool:name,description:tool.description,input_schema:tool.inputSchema,contract:'Supply one complete typed argument object. This reference does not execute the operation.'};}
 export function registerEcosystemRoutes(app:any,..._:any[]){app.post('/api/skills/ecosystem/import/preview',async()=>({supported:false,items:[],edition:'web'}));}

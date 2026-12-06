@@ -94,7 +94,7 @@ def load(args,progress):
         template=metadata.get('tokenizer.chat_template','');tools='tools' in template
         protocol=detect_protocol(template)
         # Verified native protocols stream plain answers; others retain constrained fallback.
-        caps=[cap for cap in raw.get('capabilities',[]) if cap not in ('vision','thinking')];reasoning_supported='enable_thinking' in template or '<think>' in template
+        caps=[cap for cap in raw.get('capabilities',[]) if cap not in ('vision','thinking')];reasoning_supported='enable_thinking' in template or '<think>' in template or 'reasoning_effort' in template
         if tools and 'tools' not in caps:caps.append('tools')
         if projector:caps.append('vision')
         if reasoning_supported:caps.append('thinking')
@@ -135,7 +135,8 @@ def generate(args,id):
         if any(isinstance(message.get('content'),list) for message in messages):
             if not projector:raise ValueError('This model has no loaded vision projector. Attach a matching projector in Models settings before sending images.')
             messages,images=projector.messages(messages)
-        native_thinking=bool(args.get('thinking')) and config.get('reasoningMode')=='native'
+        inkling=model.metadata.get('general.architecture')=='inkling2_loop'
+        native_thinking=not inkling and bool(args.get('thinking')) and config.get('reasoningMode')=='native'
         messages=template_history(messages,protocol)
         policy_content=messages[0]['content'] if messages and messages[0]['role']=='system' else ''
         native_tools=bool(tools) and protocol=='qwen_xml'
@@ -164,6 +165,12 @@ def generate(args,id):
         formatter=Jinja2ChatFormatter(template=template,eos_token=special_token_text(model.token_eos()),bos_token=special_token_text(model.token_bos()))
         # Native reasoning runs before the constrained answer/tool envelope.
         # The decoder activates the JSON grammar only after </think>.
+        if inkling:
+            from functools import partial
+            effort=args.get('reasoningEffort')
+            if not args.get('thinking'):effort='none'
+            elif effort not in ('low','medium','high'):effort='medium'
+            formatter=partial(formatter,reasoning_effort=effort)
         formatted=format_model_prompt(formatter,messages,tools,protocol,native_thinking)
         prompt=projector.prepare(clean_unicode(formatted.prompt),images,config['contextTokens']) if images else model.tokenize(clean_unicode(formatted.prompt).encode('utf-8'),add_bos=not formatted.added_special,special=True)
         if args.get('measure'):
@@ -193,7 +200,6 @@ def generate(args,id):
         response=state['decoder'].completion(prompt=prompt,max_tokens=max_output,temperature=config['temperature'],grammar=grammar,stop=stops,cancel=cancelled[id],native_thinking=native_thinking,cache_scope=args.get('cacheScope') if config.get('promptCache',True) else None,system_boundary=system_boundary,policy_boundary=policy_boundary,**sampling)
         from json_text_stream import JsonTextStream
         from reasoning_stream import InklingStream,ReasoningStream
-        inkling=model.metadata.get('general.architecture')=='inkling2_loop'
         reasoning=InklingStream() if inkling else ReasoningStream(native_thinking)
         visible=JsonTextStream();native_stream=NativeToolStream();finish='stop';output='';generation_started=time.monotonic();last_progress=generation_started;started_decoding=False;metrics={}
         for chunk in response:

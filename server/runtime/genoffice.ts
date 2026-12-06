@@ -3,6 +3,7 @@ import {relative} from 'node:path';
 import {fileInContext,safePath,workspaceRoot} from '../tools/files.ts';
 import {ToolRegistry,ToolError,type ToolContext} from '../tools/registry.ts';
 import type {AppContext} from '../app.ts';
+import {WindowsGenOffice} from './windows-genoffice.ts';
 
 const fileId=z.string().min(1).max(100);
 const file=z.object({file_id:fileId});
@@ -32,17 +33,20 @@ async function inputFile(ctx:ToolContext,id:string){
 }
 
 export function registerGenOfficeTools(registry:ToolRegistry,app:AppContext){
- const available=()=>app.runtime?.officeReady?null:app.runtime?.officeError??'GenOffice requires the updated Linux x64 worker';
+ const windows=app.runtime?.localWorkerEnabled===false?new WindowsGenOffice(app):undefined;
+ if(windows)app.ephemeral.set('windowsGenOffice',windows);
+ const available=()=>windows||app.runtime?.officeReady?null:app.runtime?.officeError??'GenOffice requires the updated Linux x64 worker';
  function add(name:string,description:string,input:z.ZodType){
   registry.register({
-   name:name.replace('_','_genoffice_'),description,input,capability:'document-job',requires:'GenOffice in Docker (Linux x64)',available,
+   name:name.replace('_','_genoffice_'),description,input,capability:'document-job',requires:windows?'Native GenOffice pack for Windows':'GenOffice in Docker (Linux x64)',available,
    handler:async(args,ctx)=>{
-    if(ctx.executionEnvironmentId)throw new ToolError('GENOFFICE_ENVIRONMENT','GenOffice requires Horizon’s managed local Linux x64 worker.');
+    if(ctx.executionEnvironmentId)throw new ToolError('GENOFFICE_ENVIRONMENT','GenOffice uses a local runtime. Run this operation in the local workspace.');
     const {file_id,other_file_id,asset_file_ids,...fields}=args;
     const source=file_id?await inputFile(ctx,file_id):undefined;
     const other=other_file_id?await inputFile(ctx,other_file_id):undefined;
     const files=await Promise.all((asset_file_ids??[]).map(async(id:string)=>({id,...await inputFile(ctx,id)})));
-    return app.runtime!.request('genoffice_'+name,{...fields,source,other,assets:files},ctx);
+    const request={...fields,source,other,assets:files};
+    return windows?windows.request(name,request,ctx):app.runtime!.request('genoffice_'+name,request,ctx);
    },
   });
  }

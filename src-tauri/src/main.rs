@@ -633,9 +633,7 @@ fn main() {
             let handle=app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let result=tauri::async_runtime::spawn_blocking(move||{
-                    let started=std::time::Instant::now();let backend=backend::Backend::start(resource);
-                    if let Some(remaining)=std::time::Duration::from_secs(1).checked_sub(started.elapsed()){std::thread::sleep(remaining);}
-                    backend
+                    backend::Backend::start(resource)
                 }).await;
                 match result {
                     Ok(Ok(backend))=>{handle.manage(backend);if let Some(window)=handle.get_webview_window("main"){let _=browser_security::configure_interface(&window.as_ref());let _=window.navigate(tauri::Url::parse("http://127.0.0.1:3001/desktop/new").unwrap());}}

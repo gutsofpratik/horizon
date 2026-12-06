@@ -2,6 +2,7 @@ import {copyFile,lstat,mkdir,mkdtemp,open,readFile,readdir,rm,writeFile} from 'n
 import {constants} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {basename,extname,join,relative} from 'node:path';
+import {tmpdir} from 'node:os';
 import {fault,processEnv,root,run,scoped} from './common.mjs';
 
 const mime={
@@ -57,7 +58,7 @@ function bounded(result){
  return {...rest,detail_preview:JSON.stringify(detail??{}).slice(0,result.text?4500:10000),truncated:true};
 }
 
-async function invoke(work,command,positionals,options,data){
+async function invoke(work,command,positionals,options,data,transport){
  const env={
   ...processEnv(),HOME:work,XDG_CONFIG_HOME:join(work,'config'),XDG_CACHE_HOME:join(work,'cache'),
   GENOFFICE_APP_BIN:'/usr/local/bin/genoffice-render',
@@ -69,7 +70,7 @@ async function invoke(work,command,positionals,options,data){
   const flags=Object.fromEntries(Object.entries(options).filter(([,value])=>value!==undefined&&value!==false)
    .map(([key,value])=>[key,value===true?true:String(value)]));
   const input=JSON.stringify({command,positionals,flags,data});
-  raw=await run(process.execPath,['/opt/worker/genoffice-runner.cjs'],{cwd:work,env,input,timeout:210000});
+  raw=transport?await transport.run(work,input):await run(process.execPath,['/opt/worker/genoffice-runner.cjs'],{cwd:work,env,input,timeout:210000});
  }catch(error){
   if(error.code==='PROCESS_TIMEOUT')throw error;
   throw fault('GENOFFICE_FAILED','GenOffice did not complete the request. Check the input format and worker status.');
@@ -84,9 +85,9 @@ async function invoke(work,command,positionals,options,data){
  return {summary:String(result.summary??'GenOffice completed the request').slice(0,16000),detail:result.detail,warnings:result.warnings};
 }
 
-async function stageFile(work,entry,budget){
+async function stageFile(work,entry,budget,resolvePath){
  if(!entry)return undefined;
- const source=await scoped(entry.path);
+ const source=await resolvePath(entry.path);
  const info=await lstat(source);
  if(!info.isFile()||info.size>100*1024*1024)throw fault('OFFICE_INPUT','GenOffice inputs must be regular files up to 100 MiB');
  budget.remaining-=info.size;
@@ -113,11 +114,11 @@ function resolveAssets(value,assets){
  return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,resolveAssets(item,assets)]));
 }
 
-async function exportFiles(files){
+async function exportFiles(files,workspace,resolvePath){
  if(!files.length)return [];
- const directory=await scoped('outputs');
+ const directory=await resolvePath('outputs');
  await mkdir(directory,{recursive:true});
- const folder=await scoped('outputs/'+randomUUID());
+ const folder=await resolvePath('outputs/'+randomUUID());
  await mkdir(folder);
  try{
   const outputs=[];
@@ -126,7 +127,7 @@ async function exportFiles(files){
    if(!info.isFile()||info.size===0)throw fault('OFFICE_OUTPUT','GenOffice did not write a usable output file');
    const destination=join(folder,basename(source));
    await copyFile(source,destination,constants.COPYFILE_EXCL);
-   outputs.push({path:relative(root,destination),mediaType:mime[extension(destination)]??'application/octet-stream'});
+   outputs.push({path:relative(workspace,destination),mediaType:mime[extension(destination)]??'application/octet-stream'});
   }
   return outputs;
  }catch(error){
@@ -135,15 +136,17 @@ async function exportFiles(files){
  }
 }
 
-export async function office(operation,args){
- const work=await mkdtemp('/tmp/genoffice-');
+export async function office(operation,args,transport){
+ const workspace=transport?.workspace??root;
+ const resolvePath=transport?.resolvePath??scoped;
+ const work=await mkdtemp(join(transport?.temp??tmpdir(),'genoffice-'));
  try{
   const budget={remaining:200*1024*1024};
-  const source=await stageFile(work,args.source,budget);
-  const other=await stageFile(work,args.other,budget);
+  const source=await stageFile(work,args.source,budget,resolvePath);
+  const other=await stageFile(work,args.other,budget,resolvePath);
   const assets=new Map();
   for(const asset of args.assets??[]){
-   if(!assets.has(asset.id))assets.set(asset.id,await stageFile(work,asset,budget));
+   if(!assets.has(asset.id))assets.set(asset.id,await stageFile(work,asset,budget,resolvePath));
   }
   const scratch=await mkdtemp(join(work,'job-'));
   const write=async(name,value)=>{
@@ -154,7 +157,7 @@ export async function office(operation,args){
   const deliver=join(scratch,'deliver');
   await mkdir(deliver);
   let result,output;
-  const call=(command,positionals=[],options={},data)=>invoke(work,command,positionals,options,data);
+  const call=(command,positionals=[],options={},data)=>invoke(work,command,positionals,options,data,transport);
   const format=extension(source??'');
   const save=(ext,fallback)=>{
    const name=safeName(args.output_name,fallback);
@@ -236,7 +239,7 @@ export async function office(operation,args){
     result=await call('render',[source],{out:deliver,page:args.page,scale:args.scale,el:args.element,pad:args.pad});
     const images=(await readdir(deliver)).filter(name=>extension(name)==='png').sort();
     if(!images.length)throw fault('OFFICE_OUTPUT','GenOffice did not render a PNG');
-    const files=await exportFiles(images.map(name=>join(deliver,name)));
+    const files=await exportFiles(images.map(name=>join(deliver,name)),workspace,resolvePath);
     const bytes=await readFile(join(deliver,images[0]));
     const screenshot={path:files[0].path,width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),image:bytes.toString('base64')};
     return {...bounded(result),screenshot,files:files.slice(1)};
@@ -260,7 +263,7 @@ export async function office(operation,args){
     if(change.action==='split_files'){
      result=await call('pdf-edit',[source,deliver],{},change);
      const parts=(await readdir(deliver)).filter(name=>extension(name)==='pdf').sort();
-     return {...result,files:await exportFiles(parts.map(name=>join(deliver,name)))};
+     return {...result,files:await exportFiles(parts.map(name=>join(deliver,name)),workspace,resolvePath)};
     }
     revised('pdf');
     result=await call('pdf-edit',[source,output],{},{...change,other,others:(args.assets??[]).map(asset=>assets.get(asset.id))});
@@ -314,7 +317,7 @@ export async function office(operation,args){
    default:
     throw fault('UNKNOWN_OPERATION','Unknown GenOffice operation');
   }
-  return bounded({...result,files:output?await exportFiles([output]):[]});
+  return bounded({...result,files:output?await exportFiles([output],workspace,resolvePath):[]});
  }finally{
   await rm(work,{recursive:true,force:true});
  }
