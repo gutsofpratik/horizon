@@ -36,7 +36,7 @@ export function taskToolProfile(request:string,mode?:string):string[]{
  ['data',/\b(csv|dataset|aggregate|data analysis)\b/i],['memory',/\b(remember|memory|forget)\b/i],
  ['goal',/\b(goal|autonomous)\b/i],['planning',/\b(plan|planning|brainstorm|brainstorming)\b/i],['task',/\b(tasks?|todo|checklist)\b/i],
  ['schedule',/\b(schedule|remind|tomorrow|recurring|clock|current time)\b/i],['queue',/\b(queue|queued)\b/i],
- ['webhook',/\b(webhook|callback)\b/i],['mcp',/\b(mcp|connector|integration)\b/i],['http',/\b(http|rest api|endpoint)\b/i],
+ ['webhook',/\b(webhook|callback)\b/i],['mcp',/\b(mcp|connector|integration|gmail|email|inbox|mail|calendar|event|schedule|drive|google docs?|google sheets?|google slides?|spreadsheet|bigquery|alloydb|firestore|spanner|dataproc|dataplex|linear|notion|slack|figma|stripe|sentry|supabase|vercel|cloudflare|jira|atlassian|asana|hubspot|salesforce|datadog|posthog|mixpanel|intercom|clickup|airtable|box|dropbox|exa|firecrawl|tavily|render|sanity|miro|amplitude|honeycomb|workos)\b/i],['http',/\b(http|rest api|endpoint)\b/i],
  ['workflow',/\b(workflow|replay|record these steps)\b/i],['lifecycle',/\b(lifecycle|hook)\b/i],['trigger',/\b(trigger|when .*completes|on completion)\b/i],
  ['notification',/\b(notification|notify|alert)\b/i],['template',/\b(template|environment)\b/i],['custom',/\b(create (?:a |my |your )?(?:own |new )?tool|custom tool)\b/i],
  ['agent',/\b(agent|delegate|parallel|team)\b/i],['skills',/\b(skill|skills)\b/i],
@@ -73,7 +73,7 @@ export function taskToolProfile(request:string,mode?:string):string[]{
  return chosen;
 }
 export function makeTaskScope(request:string,mode?:string):TaskToolScope{
- const profiles=taskToolProfile(request,mode);const families=new Set(['memory','skills']);
+ const profiles=taskToolProfile(request,mode);const families=new Set(['memory','skills','connector']);
  const add=(name:string)=>{if(families.has(name))return;families.add(name);if(name==='planning'&&!profiles.includes('planning'))return;for(const dependency of dependencies[name]??[])add(dependency);};
  for(const profile of profiles)add(profile);
  if(!profiles.length)add('web');

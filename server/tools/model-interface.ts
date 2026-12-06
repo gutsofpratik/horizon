@@ -99,6 +99,20 @@ export function modelToolDefinitions(registry:ToolRegistry,ctx:ToolContext,reque
  for(const names of workflowTools)if(names[0])add(names[0]);
  if(initialProfiles.includes('code'))for(const name of ['files_read','files_write','terminal_run','terminal_read'])add(name);
  for(let index=0;index<Math.max(0,...workflowTools.map(names=>names.length));index++)for(const names of workflowTools)if(names[index])add(names[index]);
+ // Always expose connected app MCP tools matching the user's request (or up to 12 direct connector tools + MCP bridge).
+ const connectedTools=catalog.filter(tool=>tool.function.name.startsWith('connector_'));
+ if(connectedTools.length){
+  for(const name of profiles.mcp)add(name);
+  const words=normalizeTaskText(request).toLowerCase().split(/\W+/).filter(w=>w.length>2);
+  const ranked=connectedTools.map(tool=>{
+   const hay=(tool.function.name+' '+(tool.function.description??'')).toLowerCase();
+   const score=words.reduce((sum,w)=>sum+(hay.includes(w)?1:0),0);
+   return {name:tool.function.name,score};
+  }).sort((a,b)=>b.score-a.score);
+  const matched=ranked.filter(r=>r.score>0);
+  const toExpose=(matched.length?matched:ranked).slice(0,12);
+  for(const item of toExpose)add(item.name);
+ }
  if(ctx.taskSelection)add(ctx.taskSelection);
  if(planGate(ctx.app,ctx.conversationId)?.approvedRunId===ctx.runId)for(const name of ['plan_read','plan_update'])add(name);
  const conversation=ctx.app.store.get('conversations',ctx.conversationId)??ctx.app.ephemeral.get(ctx.conversationId);if(conversation?.activeDraftId)for(const name of ['artifact_draft_read','artifact_draft_resume','artifact_draft_write','artifact_draft_finish'])add(name);
@@ -107,12 +121,13 @@ export function modelToolDefinitions(registry:ToolRegistry,ctx:ToolContext,reque
  if(selected.size<=3)for(const name of ['conversation_search','conversation_read','runtime_capabilities'])add(name);
  // Explicit discoveries remain callable even when a broad task uses its budget.
  const explicit=[...(ctx.discoveredTools??[])].filter(name=>byName.has(name)).slice(-8).reverse();
- const support=['ask_user','discover_tools','runtime_capabilities'].filter(name=>byName.has(name));const interaction=initialProfiles.includes('browser')?['browser_click','browser_snapshot','browser_press'].filter(name=>byName.has(name)):[];const codeEssentials=initialProfiles.includes('code')?['files_read','files_write','terminal_run','terminal_read'].filter(name=>byName.has(name)):[];const directoryAction=/\b(?:create|make|mkdir)\b.{0,40}\b(?:folder|directory)\b/i.test(normalizeTaskText(request))&&byName.has('directory_create')?['directory_create']:[];const fileOutput=explicitFileTask(request)?['files_write']:[];const ordered=[...new Set([...interaction,...codeEssentials,...artifactExecution,...directoryAction,...fileOutput,...explicit,...selected])].filter(name=>!support.includes(name)&&byName.has(name));return [...ordered.slice(0,24-support.length),...support].map(name=>byName.get(name)!);
+ const directConnectors=[...selected].filter(name=>name.startsWith('connector_')&&!explicit.includes(name)).slice(0,12);
+ const support=['ask_user','discover_tools','runtime_capabilities'].filter(name=>byName.has(name));const interaction=initialProfiles.includes('browser')?['browser_click','browser_snapshot','browser_press'].filter(name=>byName.has(name)):[];const codeEssentials=initialProfiles.includes('code')?['files_read','files_write','terminal_run','terminal_read'].filter(name=>byName.has(name)):[];const directoryAction=/\b(?:create|make|mkdir)\b.{0,40}\b(?:folder|directory)\b/i.test(normalizeTaskText(request))&&byName.has('directory_create')?['directory_create']:[];const fileOutput=explicitFileTask(request)?['files_write']:[];const ordered=[...new Set([...interaction,...codeEssentials,...artifactExecution,...directoryAction,...fileOutput,...directConnectors,...explicit,...selected])].filter(name=>!support.includes(name)&&byName.has(name));return [...ordered.slice(0,Math.max(24,ordered.length>24?28:24)-support.length),...support].map(name=>byName.get(name)!);
 }
 export function directDiscoveryMatches(registry:ToolRegistry,ctx:ToolContext,query:string,names:string[]){
  const catalog=directToolCatalog(registry,ctx);const topic=query.toLowerCase();const words=topic.split(/\W+/).filter(word=>word.length>2);
  const requested=new Set(names);const categoryNames=new Set(taskToolProfile(query));for(const name of names)if(profiles[name])categoryNames.add(name);
  const preferred=new Set([...categoryNames].flatMap(name=>profiles[name]??[]));
- const candidates=catalog.filter(tool=>names.length?requested.has(tool.function.name)||requested.has(groupForLeaf(tool.function.name)??''):categoryNames.size?preferred.has(tool.function.name)||categoryNames.has(groupForLeaf(tool.function.name)??''):!['discover_tools','runtime_capabilities','ask_user'].includes(tool.function.name));
+ const candidates=catalog.filter(tool=>names.length?requested.has(tool.function.name)||requested.has(groupForLeaf(tool.function.name)??''):categoryNames.size?tool.function.name.startsWith('connector_')||preferred.has(tool.function.name)||categoryNames.has(groupForLeaf(tool.function.name)??''):!['discover_tools','runtime_capabilities','ask_user'].includes(tool.function.name));
  return candidates.map(tool=>({tool,score:(requested.has(tool.function.name)?1000:preferred.has(tool.function.name)||categoryNames.has(groupForLeaf(tool.function.name)??'')?500:0)+words.reduce((sum,word)=>sum+(tool.function.name.includes(word)?20:0)+(tool.function.description.toLowerCase().includes(word)?1:0),0)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,8).map(item=>item.tool);
 }

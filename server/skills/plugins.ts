@@ -11,7 +11,7 @@ function pluginDraft(store:AppContext['store']){
  return {store:draft as AppContext['store'],commit:()=>store.transaction(()=>{for(const row of changes.values())if(row.value)store.put(row.bucket,row.value);else store.delete(row.bucket,row.id);})};
 }
 export async function installPlugin(app:AppContext,bytes:Buffer){
- if(bytes.length>10*1024*1024)throw new Error('Plugin archive is too large');const zip=await JSZip.loadAsync(bytes);const entries=Object.values(zip.files);if(entries.length>400)throw new Error('Plugin archive contains too many files');
+ if(bytes.length>25*1024*1024)throw new Error('Plugin archive is too large');const zip=await JSZip.loadAsync(bytes);const entries=Object.values(zip.files);if(entries.length>2000)throw new Error('Plugin archive contains too many files');
  const manifests=entries.filter(entry=>entry.name.endsWith('.claude-plugin/plugin.json')&&!entry.dir);if(manifests.length!==1)throw new Error('Select one plugin ZIP containing .claude-plugin/plugin.json');
  if((manifests[0] as any)._data?.uncompressedSize>65536)throw new Error('Plugin manifest is too large');
  const raw=JSON.parse(await manifests[0].async('string'));const parsed=manifestSchema.safeParse(raw);if(!parsed.success)throw new Error('Plugin manifest contains invalid or unsupported fields');const manifest=parsed.data;

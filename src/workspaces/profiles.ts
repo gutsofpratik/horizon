@@ -1,9 +1,9 @@
 export type WorkspaceMode='chat'|'cowork'|'code';
 export type TutoringMode='adaptive'|'direct'|'socratic';
 export const workspaceProfiles={
- chat:{id:'chat',label:'Chat',title:'What’s on your mind?',description:'Think it through, learn something, or explore an idea.',placeholder:'Ask anything, or tell me what you want to learn…',tools:['web','memory'],examples:['Explain a topic step by step','Help me think through a decision','Research a question with sources']},
- cowork:{id:'cowork',label:'Work',title:'What are we working on?',description:'Research, documents, spreadsheets, and presentations in one workspace.',placeholder:'Describe the work and the output you need…',tools:['file','web','documents','sheets','slides'],examples:['Turn my notes into a clear report','Analyze a spreadsheet and check the totals','Create a presentation from my research']},
- code:{id:'code',label:'Code',title:'What are we building?',description:'Explore your project, make focused changes, and verify the result.',placeholder:'Describe a bug, feature, or repository question…',tools:['code','git'],examples:['Inspect this project before making changes','Reproduce a failing test and fix its cause','Review my changes for regressions']},
+ chat:{id:'chat',label:'Chat',title:'What’s on your mind?',description:'',placeholder:'Ask anything, or tell me what you want to learn…',tools:['web','memory'],examples:[]},
+ cowork:{id:'cowork',label:'Work',title:'What are we working on?',description:'',placeholder:'Describe the work and the output you need…',tools:['file','web','documents','sheets','slides'],examples:[]},
+ code:{id:'code',label:'Code',title:'What are we building?',description:'',placeholder:'Describe a bug, feature, or repository question…',tools:['code','git'],examples:[]},
 } as const;
 export const workspaceMode=(value:unknown):WorkspaceMode=>value==='code'||value==='cowork'?value:'chat';
 export function workspacePrompt(mode:unknown,tutoring:unknown='adaptive'){

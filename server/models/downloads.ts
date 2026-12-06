@@ -48,7 +48,7 @@ export function registerModelDownloads(app:any,context:AppContext){
   }catch(error){if(job.status==='downloading'){job.status=controller.signal.aborted?'paused':'failed';job.error=(error as Error).message;write(job);}}finally{controllers.delete(job.id);running.delete(job.id);}
  };
  const launch=(job:any)=>{const promise=execute(job);running.set(job.id,promise);};
- app.get('/api/model-library/downloads',async()=>({downloads:context.store.list('model_downloads').map(publicJob).reverse()}));
+ app.get('/api/model-library/downloads',async()=>({downloads:context.store.list('model_downloads').filter((job:any)=>job.status!=='cancelled').map(publicJob).reverse()}));
  app.get('/api/model-library/downloads/:id',async(request:any)=>{const job=context.store.get('model_downloads',request.params.id);if(!job)throw new Error('Download not found');return publicJob(job);});
  const startDownload=async(request:any)=>{
   const {repo,revision,files,configuration,projector,task}=request.body??{};if(task!==undefined&&!['chat','speech'].includes(task))throw new Error('Unknown model task');
@@ -66,7 +66,7 @@ export function registerModelDownloads(app:any,context:AppContext){
  app.post('/api/model-library/downloads/:id/:action',async(request:any)=>{
   const job=context.store.get('model_downloads',request.params.id);if(!job)throw new Error('Download not found');const action=request.params.action;
   if(action==='resume'){if(running.has(job.id))throw new Error('Download is still stopping');if(!['paused','failed'].includes(job.status))throw new Error('This download cannot be resumed');if(controllers.size>=2)throw new Error('Two downloads are already active');launch(job);}
-  else if(action==='pause'||action==='cancel'){if(job.status==='completed')throw new Error('Completed models are managed from Models');const current=running.get(job.id);const active=controllers.get(job.id);active?.abort();if(current)await current;const fresh=context.store.get('model_downloads',job.id)!;if(fresh.status==='completed')return publicJob(fresh);fresh.status=action==='pause'?'paused':'cancelled';fresh.error='';write(fresh);if(action==='cancel')await rm(fresh.directory,{recursive:true,force:true});}
+  else if(action==='pause'||action==='cancel'){if(job.status==='completed')throw new Error('Completed models are managed from Models');const current=running.get(job.id);const active=controllers.get(job.id);active?.abort();if(current)await current;const fresh=context.store.get('model_downloads',job.id)!;if(fresh.status==='completed')return publicJob(fresh);fresh.status=action==='pause'?'paused':'cancelled';fresh.error='';if(action==='cancel'){await rm(fresh.directory,{recursive:true,force:true});context.store.delete('model_downloads',job.id);return publicJob(fresh);}write(fresh);}
   else throw new Error('Choose pause, resume or cancel');return publicJob(context.store.get('model_downloads',job.id));
  });
  app.addHook('onClose',async()=>{for(const controller of controllers.values())controller.abort();await Promise.allSettled([...running.values()]);});
