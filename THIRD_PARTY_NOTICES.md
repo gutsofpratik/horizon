@@ -68,3 +68,4 @@ Horizon code remains subject to the repository license.
 - CopilotKit Runtime and AG-UI package versions and dependency metadata are recorded in the npm lockfile.
 - The Windows runtime pack and Linux x64 worker include the GenOffice 0.13.886 document engine and its upstream Apache-2.0 LICENSE and NOTICE.
 - The Windows runtime pack and Linux worker include Open Computer Use 1.1.6 and its MIT license.
+- On Windows, Horizon downloads [SearXNG source](https://github.com/searxng/searxng/tree/41017942909eb759cf3f0ed820d7b8001582ef0a) under AGPL-3.0-or-later and runs it as a separate localhost service. The installation retains the upstream license and applies the Windows compatibility change in `server/search/windows-searxng.ts`.

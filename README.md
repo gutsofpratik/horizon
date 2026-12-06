@@ -8,11 +8,14 @@
 - **GenOffice document tools.** The Windows package uses the native GenOffice engine for Word documents, spreadsheets, presentations, and PDFs. You can edit charts and formulas, replace or delete slides, fill PDF forms, and convert files between supported formats.
 - **Open Computer Use.** Nine actions let the agent inspect running apps on the Windows desktop and interact with their windows using clicks, scrolling, dragging, and keyboard input.
 - **Browser hardening.** The browser control connection stays private to the process. Browsing from the managed worker blocks private network and loopback addresses.
+- **Windows startup.** Horizon starts native services behind the shimmering logo, downloads missing dependencies, and reuses verified installations. Settings → Runtime shows service status.
+- **Built-in search.** Windows starts SearXNG on a private loopback endpoint. General, news, and image search use that service by default. Automatic mode can fall back to DuckDuckGo for general searches.
+- **Explicit skill selection.** Choose skills in chat, mention them, or select an assistant with a skill bundle. Creation tools load their required workflow when called.
 - **Artifact saving and document search.** New artifacts and revisions save in a single operation. Research tasks can search the configured provider for public PDF, Word, and PowerPoint files.
-- **Chat, Work, and Code workspaces.** The sidebar lets you switch between conversation and tutoring, file-based work, and repository-focused coding. Each conversation remembers its workspace and guidance style.
-- **Shared desktop and web interface.** Model setup, runtime settings, and workspace screens share components across editions. This release also includes fixes for missing downloaded models and CUDA runtime setup.
+- **Chat, Work, and Code workspaces.** Conversations keep their workspace mode. You can switch models in an existing chat while retaining its history.
+- **Shared desktop and web interface.** The model picker displays readable names and publisher icons, with a four-level reasoning effort control for supported models. The local runtime adds an Inkling 2 path on Windows and includes fixes for downloaded-model discovery and CUDA setup.
 
-[Runtime integrations and tool catalog](docs/HORIZON_RUNTIME_INTEGRATIONS.md) · [Full changes since v0.3.3](https://github.com/gutsofpratik/horizon/compare/v0.3.3...v1.0.0)
+[Runtime integrations and tool catalog](docs/HORIZON_RUNTIME_INTEGRATIONS.md) · [Full changes since v0.3.3](https://github.com/gutsofpratik/horizon/compare/v0.3.3...main)
 
 ## Chat, Work and Code workspaces
 
@@ -47,7 +50,7 @@ Horizon brings conversations, editable artifacts, Office and PDF files, browser 
 
 **Windows, macOS, and Linux builds are coming soon.**
 
-[Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-source.zip) · [Source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/SHA256SUMS.txt)
+[Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Updated source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.zip) · [Updated source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/UPDATED-SOURCE-SHA256SUMS.txt)
 
 ### Latest desktop build · v0.3.3
 
@@ -85,7 +88,7 @@ Install a Debian package with `sudo apt install ./Horizon-<version>-linux-x64.de
 ### First run
 
 1. Create a profile with your name and an optional password. Additional profiles keep separate conversations, memories and settings.
-2. Horizon prepares required services in the background. A text-only startup screen shows setup progress and a retry action if installation fails.
+2. Horizon starts its Windows services behind the shimmering Horizon logo. Missing runtime dependencies download automatically.
 3. Connect a provider or download/import a supported model. Desktop includes model management; web uses configured model connections.
 4. Choose a model and send a message. Select a workflow from Plus for a particular output, attach reference files or choose a project.
 5. Drop files into the workspace to attach them to your draft and see them under All files. Review created files and previews there too. Choose which actions require approval through the permission selector.
@@ -182,7 +185,7 @@ The toolkit contains **337 concrete operations across 373 registered functions**
 | Terminal and connections | Manage owned background jobs, cancel scoped processes, inspect/set session environments and reconnect/disconnect saved MCP connections without deleting credentials. |
 | Tasks | Create, update, list and cancel persistent tasks scoped to the current conversation. |
 
-Runtime readiness is separate from tool registration. **Tesseract is optional and must be installed with the required language data for OCR. Web search is enabled by default. Automatic uses an available SearXNG endpoint and falls back to DuckDuckGo for general web search. News and image search require a reachable SearXNG endpoint. Windows startup uses native services and never starts Docker. Transcription requires your selected compatible provider and model.** Media inspection/conversion requires the relevant ffprobe/FFmpeg runtime. The built-in model loader remains available for local chat; a local chat model does not automatically supply transcription or OCR. New native desktop operations require a rebuilt desktop binary and restart. Availability does not imply that every native action has been exercised on every platform.
+Runtime readiness is separate from tool registration. **Tesseract is optional and must be installed with the required language data for OCR. Web search is enabled by default. On Windows, Horizon starts SearXNG on a dedicated loopback endpoint and downloads its pinned dependencies on first use. Automatic uses SearXNG for general web search with DuckDuckGo as a fallback. News and image search use SearXNG. Windows startup uses native services and never starts Docker. Transcription requires your selected compatible provider and model.** Media inspection/conversion requires the relevant ffprobe/FFmpeg runtime. The built-in model loader remains available for local chat; a local chat model does not automatically supply transcription or OCR. New native desktop operations require a rebuilt desktop binary and restart. Availability does not imply that every native action has been exercised on every platform.
 
 ### Chat, context and memory
 
@@ -271,7 +274,7 @@ The pinned AionCore/aionrs backend and external-agent catalog are included behin
 
 Start with the [Horizon v1.0.0 source archives](#horizon-v100-source). For a prebuilt installation, use the [v0.3.3 desktop packages](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3).
 
-Prerequisites: Node.js 22.22 or newer and Rust/Cargo. Windows needs MSVC C++ build tools and WebView2; macOS needs Xcode command-line tools; Linux needs WebKitGTK 4.1/GTK 3 and the native libraries listed in the packaging workflow. A compatible Python base interpreter is needed for local runtime setup when not using the bundled release. CUDA requires a compatible NVIDIA driver. The engine build uses pinned upstream source and its Cargo lockfiles.
+Prerequisites include Node.js 22.22 or newer and Rust/Cargo. Windows needs MSVC C++ build tools and WebView2. Building Windows packages also requires Go and 7-Zip to assemble the native Open Computer Use and GenOffice packs. macOS needs Xcode command-line tools. Linux needs WebKitGTK 4.1/GTK 3 and the native libraries listed in the packaging workflow. A compatible Python interpreter is needed for local runtime setup when building from source. CUDA requires a compatible NVIDIA driver.
 
 ~~~powershell
 npm ci

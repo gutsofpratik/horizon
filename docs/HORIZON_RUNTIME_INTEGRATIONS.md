@@ -6,8 +6,10 @@ The added file and visual tools are registered in the same Horizon catalog. Thei
 
 ## Runtime requirements
 
-- GenOffice requires the managed Linux x64 worker. Install the worker from **Settings → Runtime** or run `npm run runtime:up`. Existing native Horizon Office and PDF tools remain available through their own runtimes. GenOffice runs the bundled document engine in-process in a worker subprocess. The agent uses structured tool calls and workspace file identities.
-- Open Computer Use operates apps on the managed worker desktop. Use its app list before inspecting an app, then use its observed elements or window-relative coordinates. Native desktop tools keep their existing behavior.
+- Windows packages include a native GenOffice pack and Open Computer Use helper. GenOffice uses workspace file identities and a private subprocess. Open Computer Use operates on the local Windows desktop with observed accessibility elements and window-relative coordinates. Both use Horizon's regular tool registry.
+- The Windows launcher starts native services behind the Horizon shimmer. It downloads missing OfficeCLI, PDF, inference, and search dependencies and reuses verified installations. **Settings → Runtime** reports dependency and service errors.
+- Windows starts its own authenticated SearXNG endpoint for general, news, and image search. A custom search endpoint or provider configured in Settings takes precedence. Automatic mode can fall back to DuckDuckGo for general searches.
+- Isolated Python sessions, scripted tool batches, and plugins or skills that require an isolated worker have no native Windows implementation in this source release.
 - The Horizon web browser and the worker browser use process-private Playwright connections. The worker blocks private addresses, including loopback, for network browsing. Use the existing local file preview path to review workspace HTML.
 - New and revised artifacts use `artifact_save` by default. Existing draft tools are retained for legacy workflows. Web search keeps the configured Horizon providers and the task profile also offers document-focused search when eligible.
 
@@ -43,8 +45,8 @@ The added file and visual tools are registered in the same Horizon catalog. Thei
 | `slides_genoffice_replace` | Replace a zero-based slide in a new PPTX copy using a GenOffice page spec. |
 | `slides_genoffice_check` | Validate a GenOffice deck outline or page spec, with optional style and outline context. |
 | `slides_genoffice_audit` | Audit a PPTX for slide element overflow, overlap, and layout issues with GenOffice. |
-| `computer_ocu_list_apps` | Open Computer Use lists the currently running apps on this sandbox desktop. |
-| `computer_ocu_get_app_state` | Inspect a running sandbox app with Open Computer Use. Observe its window and accessibility tree before acting on it. |
+| `computer_ocu_list_apps` | List the running apps on the connected desktop. |
+| `computer_ocu_get_app_state` | Inspect a running app's window and accessibility tree before acting on it. |
 | `computer_ocu_click` | Click an element index or window-relative screenshot coordinates from the latest Open Computer Use observation. |
 | `computer_ocu_secondary_action` | Invoke an accessibility action listed for an observed element. |
 | `computer_ocu_scroll` | Scroll an observed accessibility element. |
