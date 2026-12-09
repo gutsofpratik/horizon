@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspaceMode,workspaceProfiles,workspacePrompt} from '../src/workspaces/profiles.ts';
+import {workspaceMode,workspaceProfiles} from '../src/workspaces/profiles.ts';
 import {Agent} from '../server/agent/orchestrator.ts';
 import {Store} from '../server/storage/database.ts';
 import {ToolRegistry} from '../server/tools/registry.ts';
@@ -8,11 +8,10 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-test('workspace prompts have distinct execution and tutoring contracts',()=>{
- assert.match(workspacePrompt('code'),/git state/);assert.match(workspacePrompt('cowork'),/recalculation/);assert.match(workspacePrompt('chat','socratic'),/one useful question/);
+test('workspace profiles normalize modes cleanly without extra workspace prompt',()=>{
  assert.equal(workspaceMode('legacy'),'chat');assert.deepEqual(Object.keys(workspaceProfiles),['chat','cowork','code']);
 });
-test('actual agent runs retain their workspace across turns and supply its prompt',async()=>{
+test('actual agent runs retain their workspace without injecting workspace prompt blocks',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'horizon-workspaces-'));const store=new Store(':memory:');
  const app:any={root:process.cwd(),dataDirectory:directory,store,ephemeral:new Map()};
  store.put('settings',{id:'main',providerId:'fixture',model:'fixture',memoryEnabled:false});store.put('providers',{id:'fixture',type:'openai',name:'Fixture',baseUrl:'http://127.0.0.1:1/v1'});
@@ -24,7 +23,7 @@ test('actual agent runs retain their workspace across turns and supply its promp
    const run=await agent.start({content:'Hello',mode,tutoringMode:'socratic'});await agent.tasks.get(run.id);
    assert.equal(agent.getRun(run.id).status,'completed',agent.getRun(run.id).error);
    const chat=agent.conversation(run.conversationId);assert.equal(chat.mode,mode);assert.equal(chat.tutoringMode,'socratic');
-   assert.ok(prompts.at(-1)!.includes(workspacePrompt(mode,'socratic')));
+   assert.equal(/CHAT WORKSPACE:|WORK WORKSPACE:|CODE WORKSPACE:/.test(prompts.at(-1)!),false);
    const next=await agent.start({conversationId:run.conversationId,content:'Thanks'});await agent.tasks.get(next.id);assert.equal(agent.conversation(run.conversationId).mode,mode);
   }
  }finally{store.close();await rm(directory,{recursive:true,force:true});}
