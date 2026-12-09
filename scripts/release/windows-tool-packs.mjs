@@ -1,5 +1,5 @@
-import {createHash} from 'node:crypto';
-import {access,cp,mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import {createHash,randomUUID} from 'node:crypto';
+import {access,cp,mkdir,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const computerUseRevision='e6eafda7804b25026f52e0a3d4e15302878e986b';
@@ -11,20 +11,30 @@ async function toolPackScratch(root,name){
  return mkdtemp(join(cache,name+'-'));
 }
 
-async function downloadVerified(url,digest,target){
- const download=await fetch(url,{signal:AbortSignal.timeout(180000)});
+async function downloadVerified(root,url,digest){
+ const cache=join(root,'.local','release-cache','pinned');
+ await mkdir(cache,{recursive:true});
+ const target=join(cache,digest);
+ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const existing=await readFile(target).catch(error=>{if(error.code!=='ENOENT')throw error;});
+ if(existing&&hash(existing)===digest)return target;
+ const download=await fetch(url,{signal:AbortSignal.timeout(420000)});
  if(!download.ok)throw new Error('Dependency download failed (HTTP '+download.status+'): '+url);
  const bytes=Buffer.from(await download.arrayBuffer());
- if(createHash('sha256').update(bytes).digest('hex')!==digest)throw new Error('Dependency checksum did not match: '+url);
- await writeFile(target,bytes);
+ if(hash(bytes)!==digest)throw new Error('Dependency checksum did not match: '+url);
+ const pending=target+'.'+randomUUID()+'.tmp';
+ try{
+  await writeFile(pending,bytes,{flag:'wx'});
+  await rename(pending,target);
+ }finally{await rm(pending,{force:true});}
+ return target;
 }
 
 export async function bundleWindowsComputerUse({root,backend,arch,run}){
  const target=join(backend,'runtime','windows');
  await mkdir(target,{recursive:true});
  const scratch=await toolPackScratch(root,'windows-computer-use');
- const archive=join(scratch,'source.tar.gz');
- await downloadVerified('https://codeload.github.com/ifuryst/open-computer-use/tar.gz/'+computerUseRevision,computerUseDigest,archive);
+ const archive=await downloadVerified(root,'https://codeload.github.com/ifuryst/open-computer-use/tar.gz/'+computerUseRevision,computerUseDigest);
  await run('tar',['-xzf',archive,'--strip-components=1','-C',scratch]);
  const cwd=join(scratch,'apps','OpenComputerUseWindows');
  await cp(join(root,'runtime','ocu-stdio.go'),join(cwd,'horizon_stdio.go'));
@@ -47,13 +57,13 @@ export async function bundleWindowsGenOffice({root,backend,arch,run,npm}){
  const scratch=await toolPackScratch(root,'windows-genoffice');
  const source=join(scratch,'source'),unpacked=join(scratch,'installer');
  await Promise.all([mkdir(source),mkdir(unpacked),mkdir(target,{recursive:true})]);
- const archive=join(scratch,'source.tar.gz');
  const name='GenOfficeSetup-v'+genOfficeVersion+'-'+arch+'.exe';
- const installer=join(scratch,name);
- await Promise.all([
-  downloadVerified('https://codeload.github.com/genspark-ai/genoffice/tar.gz/'+genOfficeRevision,genOfficeSourceDigest,archive),
-  downloadVerified('https://github.com/genspark-ai/genoffice/releases/download/v'+genOfficeVersion+'/'+name,genOfficeInstallers[arch],installer)
+ const [archive,cachedInstaller]=await Promise.all([
+  downloadVerified(root,'https://codeload.github.com/genspark-ai/genoffice/tar.gz/'+genOfficeRevision,genOfficeSourceDigest),
+  downloadVerified(root,'https://github.com/genspark-ai/genoffice/releases/download/v'+genOfficeVersion+'/'+name,genOfficeInstallers[arch])
  ]);
+ const installer=join(scratch,name);
+ await cp(cachedInstaller,installer);
  const system7z=join(process.env.ProgramFiles??'C:/Program Files','7-Zip','7z.exe');
  const extractor=await access(system7z).then(()=>system7z,()=> '7z.exe');
  await run(extractor,['e',installer,'-y','-r','-o'+unpacked,'app-*.7z']);
