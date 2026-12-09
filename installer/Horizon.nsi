@@ -1,4 +1,5 @@
 Unicode true
+SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
@@ -31,7 +32,6 @@ Name "Horizon"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Horizon"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
 !ifdef SIGN_SCRIPT
 !uninstfinalize 'powershell.exe -NoLogo -NoProfile -NonInteractive -File "${SIGN_SCRIPT}" -Path "%1"' = 0
 !endif
