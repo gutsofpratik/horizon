@@ -5,7 +5,7 @@ import {bundleWindowsComputerUse,bundleWindowsGenOffice} from './windows-tool-pa
 import {writeUpdateManifest} from './update-manifest.mjs';
 import {signingConfig,signRelease} from './signing.mjs';
 import {build} from 'esbuild';
-import {mkdir,cp,readFile,writeFile,readdir,stat,access} from 'node:fs/promises';
+import {mkdir,mkdtemp,cp,readFile,writeFile,readdir,stat,access,rm} from 'node:fs/promises';
 import {join,resolve,dirname,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
@@ -14,7 +14,10 @@ import {homedir} from 'node:os';
 import JSZip from 'jszip';
 const root=process.cwd(),version=JSON.parse(await readFile('package.json','utf8')).version;
 const signing=signingConfig(process.env,process.argv.includes('--unsigned'));
-const out=resolve(process.env.OPENCLAUDE_RELEASE_DIR??'release'),stage=await createReleaseStage(out);
+const out=resolve(process.env.OPENCLAUDE_RELEASE_DIR??'release');
+const stageOption=process.argv.find(value=>value.startsWith('--from-stage='));
+const stage=stageOption?resolve(stageOption.slice('--from-stage='.length)):await createReleaseStage(out);
+if(stageOption&&(dirname(stage)!==out||!basename(stage).startsWith('.openclaude-stage-')))throw new Error('Use a prepared stage inside the release output directory');
 const cache=resolve('.local/release-cache');await mkdir(cache,{recursive:true});await mkdir(stage,{recursive:true});
 const target=releaseTarget(root);await mkdir(target,{recursive:true});
 const backend=join(stage,'backend');await mkdir(backend,{recursive:true});
@@ -24,6 +27,12 @@ if(signing.mode!=='unsigned')await run('powershell.exe',['-NoLogo','-NoProfile',
 else console.warn('UNSIGNED PREVIEW: these packages do not establish an authenticated Horizon publisher.');
 const npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js');
 async function download(item,name){const file=join(cache,name);let bytes;try{bytes=await readFile(file);}catch{}if(!bytes||createHash('sha256').update(bytes).digest('hex')!==item.sha256){const response=await fetch(item.url);if(!response.ok)throw new Error('Download failed '+response.status+': '+item.url);bytes=Buffer.from(await response.arrayBuffer());if(createHash('sha256').update(bytes).digest('hex')!==item.sha256)throw new Error('Release dependency checksum mismatch: '+name);await writeFile(file,bytes);}return file;}
+if(stageOption){
+ const manifest=JSON.parse(await readFile(join(backend,'runtime-manifest.json'),'utf8'));
+ if(manifest.version!==version)throw new Error('The prepared backend has a different release version');
+ await finishRelease(await releaseFiles(stage));
+ process.exit(0);
+}
 if(!process.argv.includes('--skip-build')){
  await run(process.execPath,[npm,'run','build:engine']);await run(process.execPath,[npm,'run','build']);await run(process.execPath,[npm,'run','build:desktop']);
  const nativeBuild=join(process.env.PUBLIC??'C:/Users/Public','HorizonReleaseBuild-'+version);await mkdir(join(nativeBuild,'src-tauri'),{recursive:true});
@@ -96,6 +105,9 @@ if(process.argv.includes('--stage-only')){
  console.log(JSON.stringify({stage}));
  process.exit(0);
 }
+await finishRelease(payload);
+
+async function finishRelease(payload){
 const nsisZip=await download(inputs.nsis,'nsis.zip'),nsisDir=join(cache,'nsis');await mkdir(nsisDir,{recursive:true});
 const nsis=await JSZip.loadAsync(await readFile(nsisZip));for(const entry of Object.values(nsis.files)){if(entry.dir)continue;if(entry.name.includes('..')||entry.name.startsWith('/'))throw new Error('Unsafe NSIS archive');const file=join(nsisDir,entry.name);await mkdir(dirname(file),{recursive:true});await writeFile(file,await entry.async('nodebuffer'));}
 const makensis=join(nsisDir,'nsis-3.11/makensis.exe');await access(makensis);
@@ -103,10 +115,17 @@ await signRelease(join(stage,'Horizon.exe'),signing);
 await signRelease(join(stage,'Setup-Dependencies.ps1'),signing);
 const installer=join(out,'Horizon-'+version+'-windows-x64-setup.exe');
 const signingDefines=signing.mode==='unsigned'?[]:['/DSIGN_SCRIPT='+resolve('scripts/release/Sign-Release.ps1')];
-await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),...signingDefines,resolve('installer/Horizon.nsi')]);
+// NSIS only opens a single path during compilation. The Windows archive reader handles deep skill paths.
+const archiveDir=await mkdtemp(join(out,'.horizon-archive-'));
+try{
+ const archive=join(archiveDir,'backend.tar');
+ await run('tar',['-cf',archive,'-C',stage,'backend']);
+ await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,...signingDefines,resolve('installer/Horizon.nsi')]);
+}finally{await rm(archiveDir,{recursive:true,force:true});}
 await signRelease(installer,signing);
 const zip=new JSZip();for(const path of payload)zip.file('Horizon/'+path,await readFile(join(stage,path)));
 const portable=join(out,'Horizon-'+version+'-windows-x64-portable.zip');await writeFile(portable,await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:6},streamFiles:true}));
 let checksums='';for(const file of [installer,portable])checksums+=createHash('sha256').update(await readFile(file)).digest('hex')+'  '+file.slice(out.length+1)+'\n';await writeFile(join(out,'SHA256SUMS.txt'),checksums);
 console.log(JSON.stringify({stage,installer,portable,checksums:join(out,'SHA256SUMS.txt')}));
 if(signing.mode!=='unsigned')await writeUpdateManifest(out,version);
+}

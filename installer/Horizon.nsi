@@ -28,6 +28,9 @@ FunctionEnd
 !ifndef SETUP_ICON
 !error "SETUP_ICON must point to Horizon's Windows icon"
 !endif
+!ifndef BACKEND_ARCHIVE
+!error "BACKEND_ARCHIVE must point to the prepared Windows backend archive"
+!endif
 Name "Horizon"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Horizon"
@@ -74,7 +77,21 @@ Section "Horizon desktop and bundled runtimes (required)" Core
  File "${STAGE}\THIRD_PARTY_NOTICES.md"
  File "${STAGE}\Setup-Dependencies.ps1"
  File "${STAGE}\Setup-Dependencies.cmd"
- File /r "${STAGE}\backend"
+ InitPluginsDir
+ SetOutPath "$PLUGINSDIR"
+ File /oname=horizon-backend.tar "${BACKEND_ARCHIVE}"
+ SetOutPath "$INSTDIR"
+ DetailPrint "Extracting Horizon's bundled backend and runtimes..."
+ ${DisableX64FSRedirection}
+ nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$PLUGINSDIR\horizon-backend.tar" -C "$INSTDIR"'
+ Pop $0
+ ${EnableX64FSRedirection}
+ Delete "$PLUGINSDIR\horizon-backend.tar"
+ ${If} $0 != 0
+  SetErrorLevel 1
+  MessageBox MB_OK|MB_ICONSTOP "Horizon could not extract its bundled runtimes. See the installation details and rerun setup." /SD IDOK
+  Abort
+ ${EndIf}
  ${If} $UpdateMode != "yes"
  DetailPrint "Preparing Microsoft Edge WebView2..."
  nsExec::ExecToLog 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\Setup-Dependencies.ps1" -Installer -BrowserRuntime'
