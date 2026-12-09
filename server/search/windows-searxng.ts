@@ -80,6 +80,7 @@ async function installSource(root:string,signal:AbortSignal){
 export class WindowsSearxng {
  private active?:SearchConnection;
  private starting?:Promise<SearchConnection>;
+ private preparing?:Promise<{root:string;source:string;python:string;env:NodeJS.ProcessEnv}>;
 
  constructor(private app:AppContext,private stopping:AbortSignal){}
 
@@ -89,7 +90,12 @@ export class WindowsSearxng {
   return this.starting;
  }
 
- private async launch(){
+ prepare(){
+  this.preparing??=this.install().finally(()=>{this.preparing=undefined;});
+  return this.preparing;
+ }
+
+ private async install(){
   const signal=AbortSignal.any([this.stopping,AbortSignal.timeout(275000)]);
   signal.throwIfAborted();
   const root=join(this.app.dataDirectory,'search','searxng',revision+'-win1');
@@ -111,7 +117,14 @@ export class WindowsSearxng {
     '-I','-m','pip','install','--disable-pip-version-check','--no-input','--only-binary=:all:',
     '--index-url','https://pypi.org/simple','-r',requirements,waitress,timezoneData
    ],root,env,signal);
+   await rememberInstallation(stamp,packages,assets);
   }
+  return {root,source,python,env};
+ }
+
+ private async launch(){
+  const {root,source,python,env}=await this.prepare();
+  const signal=AbortSignal.any([this.stopping,AbortSignal.timeout(45000)]);
   const token=randomBytes(32).toString('hex');
   const config=join(root,'settings.yml');
   await writeFile(config,[
@@ -178,7 +191,6 @@ export class WindowsSearxng {
    child.once('error',ended);
    child.once('close',()=>ended());
   });
-  if(!verified)await rememberInstallation(stamp,packages,assets);
   return endpoint;
  }
 

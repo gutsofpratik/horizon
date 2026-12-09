@@ -48,11 +48,11 @@ Horizon brings conversations, editable artifacts, Office and PDF files, browser 
 
 ### Horizon v1.0.0 source
 
-**Windows, macOS, and Linux builds are coming soon.**
+The Windows x64 preview is published separately from the source release. v1.0.0 builds for macOS and Linux are coming soon. [Horizon releases](https://github.com/gutsofpratik/horizon/releases)
 
 [Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Updated source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.zip) · [Updated source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/UPDATED-SOURCE-SHA256SUMS.txt)
 
-### Latest desktop build · v0.3.3
+### Previous desktop release · v0.3.3
 
 [View the v0.3.3 release](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
 
@@ -76,6 +76,8 @@ Choose the package for your operating system from the release assets. Models, su
 ### Windows
 
 Use the installer for shortcuts and a managed installation. The portable ZIP runs from its extracted folder; launching its executable without the bundled backend will fail. The Windows app uses native runtimes for inference, Office and PDF, browser, terminal, and computer use.
+
+The v1.0.0 Windows x64 setup includes WebView2 setup and selectable downloads for OfficeCLI/PDF, SearXNG and Obscura, and local inference. To repair dependencies later, open **Horizon dependency setup** from the Start menu or run `Setup-Dependencies.cmd` from the extracted portable folder. The Windows preview is unsigned.
 
 ### macOS
 

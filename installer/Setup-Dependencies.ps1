@@ -1,4 +1,4 @@
-param([switch]$Documents,[switch]$Inference,[switch]$Docker,[switch]$Worker,[switch]$BrowserRuntime,[switch]$Check)
+param([switch]$Documents,[switch]$Search,[switch]$Inference,[switch]$Docker,[switch]$Worker,[switch]$BrowserRuntime,[switch]$Check,[switch]$Installer)
 $ErrorActionPreference='Stop'
 $taskRoot=$PSScriptRoot
 if(!(Test-Path -LiteralPath (Join-Path $taskRoot 'backend'))){$taskRoot=Split-Path -Parent $taskRoot}
@@ -17,22 +17,45 @@ try{
   foreach($taskKey in $taskWebViewKeys){$taskVersion=(Get-ItemProperty -LiteralPath $taskKey -Name pv -ErrorAction SilentlyContinue).pv;if($taskVersion -and $taskVersion -ne '0.0.0.0'){$taskWebViewReady=$true}}
   if(!$taskWebViewReady){
    $taskBootstrap=Join-Path ([IO.Path]::GetTempPath()) ('Horizon-WebView2-'+[guid]::NewGuid().ToString()+'.exe')
-   Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $taskBootstrap -UseBasicParsing
-   $taskSignature=Get-AuthenticodeSignature -LiteralPath $taskBootstrap
-   if($taskSignature.Status -ne 'Valid' -or $taskSignature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {throw 'WebView2 bootstrapper signature verification failed.'}
-   $taskInstall=Start-Process -FilePath $taskBootstrap -ArgumentList '/silent','/install' -WindowStyle Hidden -Wait -PassThru
-   if($taskInstall.ExitCode -ne 0){throw 'WebView2 installation failed. Install the runtime from https://developer.microsoft.com/en-us/microsoft-edge/webview2/ and retry.'}
-   Remove-Item -LiteralPath $taskBootstrap
+   try{
+    Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $taskBootstrap -UseBasicParsing -TimeoutSec 120
+    $taskSignature=Get-AuthenticodeSignature -LiteralPath $taskBootstrap
+    if($taskSignature.Status -ne 'Valid' -or $taskSignature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {throw 'WebView2 bootstrapper signature verification failed.'}
+    $taskInstall=Start-Process -FilePath $taskBootstrap -ArgumentList '/silent','/install' -WindowStyle Hidden -Wait -PassThru
+    if($taskInstall.ExitCode -ne 0){throw 'WebView2 installation failed. Install the runtime from https://developer.microsoft.com/en-us/microsoft-edge/webview2/ and retry.'}
+   }finally{Remove-Item -LiteralPath $taskBootstrap -ErrorAction SilentlyContinue}
   }
+  Write-Host 'Horizon WebView2 runtime ready.'
  }
- if($Documents -or $Inference){
+ if($Documents -or $Search -or $Inference){
   if(!(Test-Path -LiteralPath $taskNode) -or !(Test-Path -LiteralPath $taskPython)){throw 'Bundled runtime files are missing. Extract the whole release ZIP or repair the installation.'}
+  $taskProfileRoot=Join-Path $env:LOCALAPPDATA 'Horizon'
+  $taskRegistry=Join-Path $taskProfileRoot 'profiles.json'
+  if(Test-Path -LiteralPath $taskRegistry){
+   $taskProfiles=Get-Content -LiteralPath $taskRegistry -Raw | ConvertFrom-Json
+   if($taskProfiles.activeProfileId){
+    if($taskProfiles.activeProfileId -cnotmatch '\A[a-zA-Z0-9-]+\z'){throw 'The active Horizon profile ID is invalid.'}
+    $taskProfile=$taskProfiles.profiles | Where-Object { $_.id -ceq $taskProfiles.activeProfileId } | Select-Object -First 1
+    if(!$taskProfile){throw 'The active Horizon profile could not be found.'}
+    if(!$taskProfile.legacyData){$taskData=Join-Path $taskProfileRoot ('profiles\'+$taskProfile.id+'\data')}
+   }
+  }
   $env:OPENCLAUDE_DATA_DIR=$taskData
   $env:OPENCLAUDE_BUNDLED_PYTHON=Join-Path $taskBackend 'python'
+  $env:OPENCLAUDE_PYTHON=$taskPython
   Push-Location -LiteralPath $taskBackend
   try{
-   if($Documents){& $taskNode (Join-Path $taskBackend 'setup-runtime.mjs') --documents-only;if($LASTEXITCODE -ne 0){throw 'Local OfficeCLI/PDF setup failed. Retry document setup in Settings.'}}
-   if($Inference){& $taskNode (Join-Path $taskBackend 'setup-runtime.mjs') --inference-only;if($LASTEXITCODE -ne 0){throw 'Inference runtime installation failed. You can retry from Settings > Runtime packs.'}}
+   $taskSteps=@()
+   if($Documents){$taskSteps+=@{Name='OfficeCLI and PDF';Flag='--documents-only'}}
+   if($Search){$taskSteps+=@{Name='SearXNG and Obscura';Flag='--search-only'}}
+   if($Inference){$taskSteps+=@{Name='local inference';Flag='--inference-only'}}
+   $taskFailures=@()
+   foreach($taskStep in $taskSteps){
+    Write-Host ('Preparing Horizon '+$taskStep.Name+'...')
+    & $taskNode (Join-Path $taskBackend 'setup-runtime.mjs') $taskStep.Flag
+    if($LASTEXITCODE -ne 0){$taskFailures+=$taskStep.Name}
+   }
+   if($taskFailures.Count){throw ('Dependency setup needs attention for '+($taskFailures -join ', ')+'. Retry the dependency setup helper or check Runtime settings.')}
   }finally{Pop-Location}
  }
  if($Docker -and !(Get-Command docker -ErrorAction SilentlyContinue)){
@@ -62,7 +85,10 @@ try{
  }
  Write-Host 'Horizon dependency setup completed.'
 }catch{
- Add-Type -AssemblyName System.Windows.Forms
- [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,'Horizon setup needs attention','OK','Warning')|Out-Null
+ if($Installer){[Console]::Error.WriteLine($_.Exception.Message)}
+ else{
+  Add-Type -AssemblyName System.Windows.Forms
+  [System.Windows.Forms.MessageBox]::Show($_.Exception.Message,'Horizon setup needs attention','OK','Warning')|Out-Null
+ }
  exit 1
 }
