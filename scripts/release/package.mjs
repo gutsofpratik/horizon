@@ -118,8 +118,10 @@ const signingDefines=signing.mode==='unsigned'?[]:['/DSIGN_SCRIPT='+resolve('scr
 // NSIS only opens a single path during compilation. The Windows archive reader handles deep skill paths.
 const archiveDir=await mkdtemp(join(out,'.horizon-archive-'));
 try{
- const archive=join(archiveDir,'backend.tar');
- await run('tar',['-cf',archive,'-C',stage,'backend']);
+ const archive=join(archiveDir,'backend.zip');
+ const system7z=join(process.env.ProgramFiles??'C:/Program Files','7-Zip','7z.exe');
+ const archiver=await access(system7z).then(()=>system7z,()=> '7z.exe');
+ await run(archiver,['a','-tzip','-mx=0',archive,'backend'],{cwd:stage});
  await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,...signingDefines,resolve('installer/Horizon.nsi')]);
 }finally{await rm(archiveDir,{recursive:true,force:true});}
 await signRelease(installer,signing);

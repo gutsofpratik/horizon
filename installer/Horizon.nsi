@@ -79,14 +79,14 @@ Section "Horizon desktop and bundled runtimes (required)" Core
  File "${STAGE}\Setup-Dependencies.cmd"
  InitPluginsDir
  SetOutPath "$PLUGINSDIR"
- File /oname=horizon-backend.tar "${BACKEND_ARCHIVE}"
+ File /oname=horizon-backend.zip "${BACKEND_ARCHIVE}"
  SetOutPath "$INSTDIR"
  DetailPrint "Extracting Horizon's bundled backend and runtimes..."
  ${DisableX64FSRedirection}
- nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$PLUGINSDIR\horizon-backend.tar" -C "$INSTDIR"'
+ nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$PLUGINSDIR\horizon-backend.zip" -C "$INSTDIR"'
  Pop $0
  ${EnableX64FSRedirection}
- Delete "$PLUGINSDIR\horizon-backend.tar"
+ Delete "$PLUGINSDIR\horizon-backend.zip"
  ${If} $0 != 0
   SetErrorLevel 1
   MessageBox MB_OK|MB_ICONSTOP "Horizon could not extract its bundled runtimes. See the installation details and rerun setup." /SD IDOK
