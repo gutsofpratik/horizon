@@ -1,5 +1,11 @@
 # Third-party notices
 
+The Windows installer uses the unmodified 7-Zip 26.06 standalone extractor.
+7-Zip is licensed under the GNU LGPL with additional terms described in its
+license file. The installed package includes its license and corresponding
+source archive in `backend/licenses/7zip`. [7-Zip](https://www.7-zip.org/) ·
+[7-Zip 26.06 source](https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz)
+
 The MIT license at the repository root covers original Horizon code. It does
 not replace licenses for third-party software, fonts, skills, plugins, models or
 services. Horizon is independent of Anthropic and does not include its private

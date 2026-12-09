@@ -5,7 +5,8 @@ import {bundleWindowsComputerUse,bundleWindowsGenOffice} from './windows-tool-pa
 import {writeUpdateManifest} from './update-manifest.mjs';
 import {signingConfig,signRelease} from './signing.mjs';
 import {build} from 'esbuild';
-import {mkdir,mkdtemp,cp,readFile,writeFile,readdir,stat,access,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,cp,readFile,writeFile,readdir,stat,access,rm,symlink,unlink,rename} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
 import {join,resolve,dirname,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
@@ -30,7 +31,7 @@ async function download(item,name){const file=join(cache,name);let bytes;try{byt
 if(stageOption){
  const manifest=JSON.parse(await readFile(join(backend,'runtime-manifest.json'),'utf8'));
  if(manifest.version!==version)throw new Error('The prepared backend has a different release version');
- await finishRelease(await releaseFiles(stage));
+ await finishRelease();
  process.exit(0);
 }
 if(!process.argv.includes('--skip-build')){
@@ -100,34 +101,62 @@ await cp('installer/Setup-Dependencies.ps1',join(stage,'Setup-Dependencies.ps1')
 await writeFile(join(stage,'Setup-Dependencies.cmd'),'@echo off\r\npowershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup-Dependencies.ps1" -BrowserRuntime -Documents -Search\r\nset "HORIZON_SETUP_EXIT=%ERRORLEVEL%"\r\npause\r\nexit /b %HORIZON_SETUP_EXIT%\r\n');
 await writeFile(join(backend,'runtime-manifest.json'),JSON.stringify({version,node:process.version,python:inputs.python,transport:'private-stdio',modelsBundled:false},null,2)+'\n');
 await cp('README.md',join(stage,'README.md'));
-const payload=await releaseFiles(stage);
 if(process.argv.includes('--stage-only')){
+ await releaseFiles(stage);
  console.log(JSON.stringify({stage}));
  process.exit(0);
 }
-await finishRelease(payload);
+await finishRelease();
 
-async function finishRelease(payload){
+async function finishRelease(){
 const nsisZip=await download(inputs.nsis,'nsis.zip'),nsisDir=join(cache,'nsis');await mkdir(nsisDir,{recursive:true});
 const nsis=await JSZip.loadAsync(await readFile(nsisZip));for(const entry of Object.values(nsis.files)){if(entry.dir)continue;if(entry.name.includes('..')||entry.name.startsWith('/'))throw new Error('Unsafe NSIS archive');const file=join(nsisDir,entry.name);await mkdir(dirname(file),{recursive:true});await writeFile(file,await entry.async('nodebuffer'));}
 const makensis=join(nsisDir,'nsis-3.11/makensis.exe');await access(makensis);
 await signRelease(join(stage,'Horizon.exe'),signing);
 await signRelease(join(stage,'Setup-Dependencies.ps1'),signing);
 const installer=join(out,'Horizon-'+version+'-windows-x64-setup.exe');
+const portable=join(out,'Horizon-'+version+'-windows-x64-portable.zip');
 const signingDefines=signing.mode==='unsigned'?[]:['/DSIGN_SCRIPT='+resolve('scripts/release/Sign-Release.ps1')];
-// NSIS only opens a single path during compilation. The Windows archive reader handles deep skill paths.
 const archiveDir=await mkdtemp(join(out,'.horizon-archive-'));
+const portableRoot=join(archiveDir,'Horizon');
 try{
- const archive=join(archiveDir,'backend.zip');
  const system7z=join(process.env.ProgramFiles??'C:/Program Files','7-Zip','7z.exe');
  const archiver=await access(system7z).then(()=>system7z,()=> '7z.exe');
- await run(archiver,['a','-tzip','-mx=0',archive,'backend'],{cwd:stage});
- await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,...signingDefines,resolve('installer/Horizon.nsi')]);
-}finally{await rm(archiveDir,{recursive:true,force:true});}
+ const [extra,source]=await Promise.all([download(inputs.sevenZip,'7zip-extra.7z'),download(inputs.sevenZipSource,'7zip-source.tar.xz')]);
+ await run(archiver,['x','-y','-o'+archiveDir,extra,'x64/7za.exe','License.txt']);
+ const extractor=join(archiveDir,'x64','7za.exe');
+ const notices=join(backend,'licenses','7zip');
+ await mkdir(notices,{recursive:true});
+ await cp('THIRD_PARTY_NOTICES.md',join(stage,'THIRD_PARTY_NOTICES.md'));
+ await cp(join(archiveDir,'License.txt'),join(notices,'License.txt'));
+ await cp(source,join(notices,'7z2606-src.tar.xz'));
+ await releaseFiles(stage);
+ // The standalone extractor handles ZIP64 and long Windows skill paths.
+ const archive=join(archiveDir,'backend.zip');
+ const portableTemp=join(archiveDir,'portable.zip');
+ await symlink(stage,portableRoot,'junction');
+ const results=await Promise.allSettled([
+  (async()=>{
+   await run(archiver,['a','-tzip','-mx=0',archive,'backend'],{cwd:stage});
+   await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,'/DARCHIVE_EXTRACTOR='+extractor,...signingDefines,resolve('installer/Horizon.nsi')]);
+  })(),
+  run(archiver,['a','-tzip','-mx=5',portableTemp,'Horizon'],{cwd:archiveDir})
+ ]);
+ const failure=results.find(result=>result.status==='rejected');
+ if(failure)throw failure.reason;
+ await rename(portableTemp,portable);
+}finally{
+ await unlink(portableRoot).catch(error=>{if(error.code!=='ENOENT')throw error;});
+ await rm(archiveDir,{recursive:true,force:true});
+}
 await signRelease(installer,signing);
-const zip=new JSZip();for(const path of payload)zip.file('Horizon/'+path,await readFile(join(stage,path)));
-const portable=join(out,'Horizon-'+version+'-windows-x64-portable.zip');await writeFile(portable,await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:6},streamFiles:true}));
-let checksums='';for(const file of [installer,portable])checksums+=createHash('sha256').update(await readFile(file)).digest('hex')+'  '+file.slice(out.length+1)+'\n';await writeFile(join(out,'SHA256SUMS.txt'),checksums);
+let checksums='';
+for(const file of [installer,portable]){
+ const hash=createHash('sha256');
+ for await(const bytes of createReadStream(file))hash.update(bytes);
+ checksums+=hash.digest('hex')+'  '+basename(file)+'\n';
+}
+await writeFile(join(out,'SHA256SUMS.txt'),checksums);
 console.log(JSON.stringify({stage,installer,portable,checksums:join(out,'SHA256SUMS.txt')}));
 if(signing.mode!=='unsigned')await writeUpdateManifest(out,version);
 }

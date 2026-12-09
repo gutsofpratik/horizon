@@ -31,6 +31,9 @@ FunctionEnd
 !ifndef BACKEND_ARCHIVE
 !error "BACKEND_ARCHIVE must point to the prepared Windows backend archive"
 !endif
+!ifndef ARCHIVE_EXTRACTOR
+!error "ARCHIVE_EXTRACTOR must point to the pinned 7-Zip standalone extractor"
+!endif
 Name "Horizon"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Horizon"
@@ -80,12 +83,12 @@ Section "Horizon desktop and bundled runtimes (required)" Core
  InitPluginsDir
  SetOutPath "$PLUGINSDIR"
  File /oname=horizon-backend.zip "${BACKEND_ARCHIVE}"
+ File /oname=horizon-extract.exe "${ARCHIVE_EXTRACTOR}"
  SetOutPath "$INSTDIR"
  DetailPrint "Extracting Horizon's bundled backend and runtimes..."
- ${DisableX64FSRedirection}
- nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$PLUGINSDIR\horizon-backend.zip" -C "$INSTDIR"'
+ nsExec::ExecToLog '"$PLUGINSDIR\horizon-extract.exe" x -y "-o$INSTDIR" "$PLUGINSDIR\horizon-backend.zip"'
  Pop $0
- ${EnableX64FSRedirection}
+ Delete "$PLUGINSDIR\horizon-extract.exe"
  Delete "$PLUGINSDIR\horizon-backend.zip"
  ${If} $0 != 0
   SetErrorLevel 1
