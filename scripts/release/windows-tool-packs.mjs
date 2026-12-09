@@ -74,7 +74,8 @@ export async function bundleWindowsGenOffice({root,backend,arch,run,npm}){
  await run(extractor,['x',join(unpacked,payload),'-y','-o'+target]);
  const cli=join(target,'resources','cli');
  await Promise.all([access(join(target,'GenOffice.exe')),access(join(cli,'node_modules')),access(join(target,'resources','wasm','pdfium.wasm'))]);
- await run('tar',['-xzf',archive,'--strip-components=1','-C',source]);
+ // The upstream source contains a developer-local symlink. The native engine comes from the signed release payload.
+ await run('tar',['-xzf',archive,'--exclude','*/native/xlsx-engine/target/release','--strip-components=1','-C',source]);
  for(const [from,to] of [
   ['genoffice-worker-api.ts','packages/cli/src/worker-api.ts'],
   ['genoffice-pdf-api.ts','packages/cli/src/worker-pdf-api.ts'],
