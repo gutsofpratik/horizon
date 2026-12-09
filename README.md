@@ -48,7 +48,7 @@ Horizon brings conversations, editable artifacts, Office and PDF files, browser 
 
 ### Horizon v1.0.0 source
 
-The Windows x64 preview is published separately from the source release. v1.0.0 builds for macOS and Linux are coming soon. [Horizon releases](https://github.com/gutsofpratik/horizon/releases)
+The Windows x64 preview includes the custom setup EXE and a portable ZIP. v1.0.0 builds for macOS and Linux are coming soon. [Windows x64 preview](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0-windows-preview.1)
 
 [Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Updated source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.zip) · [Updated source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/UPDATED-SOURCE-SHA256SUMS.txt)
 
