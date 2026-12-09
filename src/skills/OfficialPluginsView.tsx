@@ -493,8 +493,8 @@ function PluginDetails({item,appConnectors,appTools,appSkills,onClose,onInstallA
   setApiKey('');
  };
 
- return <div className="modal-backdrop" onClick={onClose}>
-  <div ref={dialog} className="dialog plugin-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="plugin-detail-title" tabIndex={-1} onClick={event=>event.stopPropagation()}>
+ return <div className="modal-backdrop">
+  <div ref={dialog} className="dialog plugin-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="plugin-detail-title" tabIndex={-1}>
    <div className="dialog-heading">
     <div style={{display:'flex',alignItems:'center',gap:10}}>
      <AppBrandIcon item={item}/>

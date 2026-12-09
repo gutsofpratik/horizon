@@ -11,14 +11,7 @@ import {canAccessArtifact,requestedArtifactRevision} from '../artifacts/access.t
 import {explicitFileTask} from './request-intent.ts';
 import {normalizeTaskText} from './intent-text.ts';
 
-export const DIRECT_TOOL_POLICY=`Tool use: call the offered function directly with its named fields. Do not wrap it in toolkit, name, arguments, or an extra action unless that function's own schema requires action. The application selects task-relevant tools. Concrete creation tools handle their required guidance.
-Use the exact schemas already supplied. Do not discover or load a skill again just to start. discover_tools is only for a missing operation, not preparation for every call.
-Only task-relevant tools are accessible. Discovery supplies additional exact schemas within this task; it cannot grant new permissions. Explicit Browser/Computer selections take precedence. Preserve successful results, inspect fresh references after page/window changes, and correct the failed fields instead of restarting discovery.
-Excel: spreadsheet_create → spreadsheet_edit for design → spreadsheet_inspect → return the final XLSX. PDF/Word: document_create with format and blocks → return the real file. Presentations: slides_create → slides_inspect/edit when needed → return the PPTX.
-Visual roadmap, diagram, interactive plan, HTML or visualization: use artifact_save with complete source. It creates or publishes the artifact in one call; the app handles publishing. To revise, artifact_read first, then artifact_save with the same artifact_id and returned current expected_version (read version 1 means send expected_version 1, never 2; the app increments it). For a short artifact (up to 6000 characters), revise with the complete updated source to preserve the original structure. For larger artifacts prefer expected_hash, find and replace with an exact unique substring from artifact_read. Do not start a draft lifecycle for ordinary artifacts.
-Approval planning: ask essential questions with ask_user, then plan_create. Wait for its user_approval result from the button before executing. Use plan_update for the approved to-do tasks. A normal request for a visual plan is an artifact; explicit Plan mode retains its approval gate.
-Coding: inspect actual files. Create missing files with files_write(path,text), omitting expected_hash; the workspace and parent folders are created automatically. For an existing file, read its actual hash before write/patch; never supply a made-up hash or the string "null". Run the appropriate command if terminal access is available. Read terminal job output to completion. Browser: open, inspect returned references, then click/fill/key/scroll. Computer: inspect a screenshot before input. Goals: use the goal tool only for the user's explicitly requested persistent objective.
-Reuse actual IDs and successful results. Correct a failed call's named fields without restarting discovery or replaying successful writes. A skill is guidance, not a runtime or permission grant. Explain real unavailable capabilities; do not route around denied actions. Ask for a genuinely missing topic instead of inventing it from memory. Never claim completion without a returned artifact/file/result.`;
+export const DIRECT_TOOL_POLICY=`Direct calls: invoke offered tools directly by named fields (no toolkit/arguments wrappers). Revisions: artifact_read then artifact_save with current expected_version (<=6k full source; >6k find/replace + expected_hash). Files: files_write creates missing paths omitting expected_hash; read hash before modifying existing files. Office/GenOffice: inspect first if editing, create/edit/inspect final XLSX/PDF/DOCX/PPTX. Confirm completion only from returned outputs.`;
 
 const profiles:Record<string,string[]>={
  artifact:['artifact_save','artifact_read','artifact_list'],
@@ -51,6 +44,24 @@ const profiles:Record<string,string[]>={
  template:['template_list','template_create','template_apply','environment_sync'],custom:['custom_tool_list','custom_tool_create','custom_tool_delete'],
  task:['task_list','task_create','task_update','task_cancel'],
 };
+const COMPACT_SCHEMA_KEYS=new Set(['$schema','additionalProperties','minLength','maxLength','minimum','maximum','exclusiveMinimum','minItems','maxItems','format']);
+function compactSchema(value:any):any{
+ if(Array.isArray(value))return value.map(compactSchema);
+ if(value&&typeof value==='object'){
+  const out:Record<string,any>={};
+  for(const [key,item] of Object.entries(value)){
+   if(COMPACT_SCHEMA_KEYS.has(key))continue;
+   if(key==='pattern'&&typeof item==='string'&&item.length>25)continue;
+   out[key]=compactSchema(item);
+  }
+  return out;
+ }
+ return value;
+}
+function compactToolDescription(description:string){
+ const first=String(description??'').split(/(?<=\.)\s+/)[0];
+ return first.length<=150?first:first.slice(0,147)+'...';
+}
 export function directToolCatalog(registry:ToolRegistry,ctx:ToolContext){
  const settings=ctx.app.store.get('settings','main')??{};
  const conversation=ctx.app.store.get('conversations',ctx.conversationId)??ctx.app.ephemeral.get(ctx.conversationId);
@@ -59,7 +70,7 @@ export function directToolCatalog(registry:ToolRegistry,ctx:ToolContext){
  const hasArtifact=ctx.app.store.list('artifacts').some(artifact=>canAccessArtifact(artifact,ctx))||[...ctx.app.ephemeral.entries()].some(([key,value])=>key.startsWith('private-artifact:')&&canAccessArtifact(value,ctx));
  const branch=conversation?activeMessages(conversation):[];
  const hasBrowser=!!lastBrowserObservation(branch)||branch.some(message=>{if(message.role!=='tool'||!/^browser_(?:open|open_file|tabs)$/.test(message.tool_name??''))return false;try{const result=JSON.parse(message.content);return result.status==='succeeded'&&!!(result.data?.tab_id||result.data?.snapshot?.tab_id||result.data?.tabs?.length);}catch{return false;}});
- return [...registry.tools.values()].filter(tool=>tool.name!=='toolkit'&&!isToolGroup(tool.name)&&decideTool(tool,ctx,settings).allowed&&!tool.available?.()).map(tool=>({type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema??z.toJSONSchema(tool.input)}})).filter(({function:tool})=>{
+ return [...registry.tools.values()].filter(tool=>!['toolkit','discover_tools'].includes(tool.name)&&!isToolGroup(tool.name)&&decideTool(tool,ctx,settings).allowed&&!tool.available?.()).map(tool=>({type:'function',function:{name:tool.name,description:compactToolDescription(tool.description),parameters:compactSchema(tool.inputSchema??z.toJSONSchema(tool.input))}})).filter(({function:tool})=>{
   if(/^(?:artifact_create|artifact_update|artifact_patch)$/.test(tool.name)&&ctx.taskSelection!==tool.name)return false;
   // These schemas become useful after creation/opening returns a real identity.
   // Keep path-based reads and tab listing available for existing user work.
@@ -103,26 +114,16 @@ export function modelToolDefinitions(registry:ToolRegistry,ctx:ToolContext,reque
  const connectedTools=catalog.filter(tool=>tool.function.name.startsWith('connector_'));
  if(connectedTools.length){
   for(const name of profiles.mcp)add(name);
-  const words=normalizeTaskText(request).toLowerCase().split(/\W+/).filter(w=>w.length>2);
-  const ranked=connectedTools.map(tool=>{
-   const hay=(tool.function.name+' '+(tool.function.description??'')).toLowerCase();
-   const score=words.reduce((sum,w)=>sum+(hay.includes(w)?1:0),0);
-   return {name:tool.function.name,score};
-  }).sort((a,b)=>b.score-a.score);
-  const matched=ranked.filter(r=>r.score>0);
-  const toExpose=(matched.length?matched:ranked).slice(0,12);
-  for(const item of toExpose)add(item.name);
+  for(const item of connectedTools)add(item.function.name);
  }
  if(ctx.taskSelection)add(ctx.taskSelection);
  if(planGate(ctx.app,ctx.conversationId)?.approvedRunId===ctx.runId)for(const name of ['plan_read','plan_update'])add(name);
  const conversation=ctx.app.store.get('conversations',ctx.conversationId)??ctx.app.ephemeral.get(ctx.conversationId);if(conversation?.activeDraftId)for(const name of ['artifact_draft_read','artifact_draft_resume','artifact_draft_write','artifact_draft_finish'])add(name);
- for(const name of ['ask_user','discover_tools','runtime_capabilities'])add(name);
+ for(const name of ['ask_user','runtime_capabilities'])add(name);
  for(const name of ctx.discoveredTools??[]){if(byName.has(name))add(name);else for(const leaf of profiles[name]??[])add(leaf);}
- if(selected.size<=3)for(const name of ['conversation_search','conversation_read','runtime_capabilities'])add(name);
- // Explicit discoveries remain callable even when a broad task uses its budget.
- const explicit=[...(ctx.discoveredTools??[])].filter(name=>byName.has(name)).slice(-8).reverse();
- const directConnectors=[...selected].filter(name=>name.startsWith('connector_')&&!explicit.includes(name)).slice(0,12);
- const support=['ask_user','discover_tools','runtime_capabilities'].filter(name=>byName.has(name));const interaction=initialProfiles.includes('browser')?['browser_click','browser_snapshot','browser_press'].filter(name=>byName.has(name)):[];const codeEssentials=initialProfiles.includes('code')?['files_read','files_write','terminal_run','terminal_read'].filter(name=>byName.has(name)):[];const directoryAction=/\b(?:create|make|mkdir)\b.{0,40}\b(?:folder|directory)\b/i.test(normalizeTaskText(request))&&byName.has('directory_create')?['directory_create']:[];const fileOutput=explicitFileTask(request)?['files_write']:[];const ordered=[...new Set([...interaction,...codeEssentials,...artifactExecution,...directoryAction,...fileOutput,...directConnectors,...explicit,...selected])].filter(name=>!support.includes(name)&&byName.has(name));return [...ordered.slice(0,Math.max(24,ordered.length>24?28:24)-support.length),...support].map(name=>byName.get(name)!);
+ // Expose all eligible catalog tools directly without hiding behind discover_tools.
+ const directConnectors=[...selected].filter(name=>name.startsWith('connector_'));
+ const support=['ask_user','runtime_capabilities'].filter(name=>byName.has(name));const interaction=initialProfiles.includes('browser')?['browser_click','browser_snapshot','browser_press'].filter(name=>byName.has(name)):[];const codeEssentials=initialProfiles.includes('code')?['files_read','files_write','terminal_run','terminal_read'].filter(name=>byName.has(name)):[];const directoryAction=/\b(?:create|make|mkdir)\b.{0,40}\b(?:folder|directory)\b/i.test(normalizeTaskText(request))&&byName.has('directory_create')?['directory_create']:[];const fileOutput=explicitFileTask(request)?['files_write']:[];const allNames=catalog.map(tool=>tool.function.name);const ordered=[...new Set([...interaction,...codeEssentials,...artifactExecution,...directoryAction,...fileOutput,...directConnectors,...selected,...allNames])].filter(name=>!support.includes(name)&&byName.has(name));return [...ordered,...support].map(name=>byName.get(name)!);
 }
 export function directDiscoveryMatches(registry:ToolRegistry,ctx:ToolContext,query:string,names:string[]){
  const catalog=directToolCatalog(registry,ctx);const topic=query.toLowerCase();const words=topic.split(/\W+/).filter(word=>word.length>2);

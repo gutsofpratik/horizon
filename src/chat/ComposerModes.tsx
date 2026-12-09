@@ -12,9 +12,9 @@ export const composerModes=[
  {id:'browser',label:'Browser',desc:'Browse and interact with live web pages',icon:Globe},
 ];
 const chatOnlyIds=new Set(['presentation','pdf','excel','slides','computer','browser']);
-export function ComposerModes({settings,onSelect,running}:any){
+export function ComposerModes({settings,onSelect}:any){
  const isChat=workspaceMode(settings?.accessMode)==='chat';
  const list=isChat?composerModes.filter(item=>chatOnlyIds.has(item.id)):composerModes;
- return <>{list.map(({id,label,desc,icon:Icon})=><button role="menuitemradio" aria-checked={settings.composerMode===id} key={id} disabled={running} onClick={()=>onSelect(id)}><Icon size={16}/><span className="composer-menu-item-text"><strong>{label}</strong><small>{desc}</small></span>{settings.composerMode===id&&<span className="mode-selected-dot"/>}</button>)}</>;
+ return <>{list.map(({id,label,desc,icon:Icon})=><button role="menuitemradio" aria-checked={settings.composerMode===id} key={id} onClick={()=>onSelect(id)}><Icon size={16}/><span className="composer-menu-item-text"><strong>{label}</strong><small>{desc}</small></span>{settings.composerMode===id&&<span className="mode-selected-dot"/>}</button>)}</>;
 }
 export {PermissionsPicker as ApprovalModePicker} from './PermissionsPicker';

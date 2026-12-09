@@ -32,9 +32,48 @@ export function validateModelOptions(provider:Provider){
  }
 }
 /** A configured contract is explicit user configuration, not inferred model capability. */
-export function reasoningOptions(request:GenerateRequest,options?:ProviderModelOptions){
- if(!options||options.thinkingControl==='provider-default')return {};
- const fast=request.thinking===false;
+export function hasExplicitThinkingControl(options?:ProviderModelOptions){
+ return !!options&&options.thinkingControl!=='provider-default';
+}
+export function resolvedEffort(request:GenerateRequest):'none'|'low'|'medium'|'high'|undefined{
+ if(request.reasoningEffort==='none'||request.thinking===false)return 'none';
+ if(request.reasoningEffort==='low'||request.reasoningEffort==='medium'||request.reasoningEffort==='high')return request.reasoningEffort;
+ return request.thinking?'medium':undefined;
+}
+function defaultReasoningOptions(request:GenerateRequest,provider:Pick<Provider,'id'|'type'|'azureApi'>):Record<string,any>{
+ if(provider.id==='builtin')return {};
+ const effort=resolvedEffort(request);
+ if(!effort)return {};
+ const protocol=provider.type==='azure'?(provider.azureApi==='chat'?'openai':'responses'):provider.type;
+ switch(protocol){
+  case 'openai':return {reasoning_effort:effort};
+  case 'responses':return {reasoning:{effort}};
+  case 'anthropic':{
+   if(effort==='none')return {};
+   if(/claude-(?:opus|sonnet)-4[-.]6/i.test(request.model))return {thinking:{type:'adaptive'},output_config:{effort}};
+   const maxTokens=request.maxTokens??(/claude-(?:3[-.]7|4)/i.test(request.model)?16384:8192);
+   if(maxTokens<=1024)return {};
+   const target=effort==='low'?1024:effort==='medium'?2048:8192;
+   return {thinking:{type:'enabled',budget_tokens:Math.max(1024,Math.min(target,maxTokens-1))}};
+  }
+  case 'gemini':
+  case 'vertex':
+   if(/gemini-3/i.test(request.model))return {thinkingConfig:{includeThoughts:effort!=='none',thinkingLevel:effort==='none'?'minimal':effort}};
+   return {thinkingConfig:effort==='none'?{thinkingBudget:0}:{includeThoughts:true,thinkingBudget:effort==='low'?2048:effort==='medium'?8192:24576}};
+  default:return {};
+ }
+}
+export function reasoningOptions(
+ request:GenerateRequest,
+ options?:ProviderModelOptions,
+ provider?:Pick<Provider,'id'|'type'|'azureApi'>,
+ allowProviderDefault=true,
+){
+ if(!options||options.thinkingControl==='provider-default'){
+  if(!allowProviderDefault||!provider)return {};
+  return defaultReasoningOptions(request,provider);
+ }
+ const fast=request.thinking===false||request.reasoningEffort==='none';
  const effort=fast?options.fastEffort:request.reasoningEffort&&request.reasoningEffort!=='none'?request.reasoningEffort:options.effort;
  switch(options.thinkingControl){
   case 'anthropic-adaptive':return {thinking:fast&&options.supportsDisable?{type:'disabled'}:{type:'adaptive'},...(!(fast&&options.supportsDisable)?{output_config:{effort}}:{})};
@@ -50,4 +89,19 @@ export function reasoningOptions(request:GenerateRequest,options?:ProviderModelO
   case 'chat-effort':return {reasoning_effort:fast&&options.supportsDisable?'none':effort};
  }
 }
-export function omitSampling(options?:ProviderModelOptions){return !!options?.omitTemperature||options?.thinkingControl==='anthropic-adaptive'||options?.thinkingControl==='anthropic-budget';}
+export function omitSampling(
+ options?:ProviderModelOptions,
+ request?:GenerateRequest,
+ provider?:Pick<Provider,'id'|'type'|'azureApi'>,
+ allowProviderDefault=true,
+){
+ if(!!options?.omitTemperature||options?.thinkingControl==='anthropic-adaptive'||options?.thinkingControl==='anthropic-budget')return true;
+ if(!hasExplicitThinkingControl(options)&&allowProviderDefault&&request&&provider&&(provider.type==='anthropic'||provider.type==='bedrock')){
+  const reasoning=reasoningOptions(request,options,provider.type==='bedrock'?{id:provider.id,type:'anthropic'}:provider,true) as any;
+  return !!reasoning.thinking&&reasoning.thinking.type!=='disabled';
+ }
+ return false;
+}
+export function isReasoningParameterError(status:number,message:string){
+ return (status===400||status===422)&&(/\b(?:reasoning_effort|reasoning|thinkingConfig|thinking_budget|thinking|budget_tokens|output_config|think|effort)\b|does not support thinking|unsupported.*(?:parameter|value)|unknown parameter|extra inputs are not permitted/i.test(message));
+}

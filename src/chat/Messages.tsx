@@ -25,13 +25,24 @@ import {artifactAnchor} from './artifact-placement';
 
 import {useState,useEffect,useRef} from 'react';
 
-import {Copy,Check,RotateCcw,Pencil,Volume2,ChevronDown,ChevronLeft,ChevronRight,Paperclip,AlertCircle,Loader2,FileCode,ArrowUpRight} from 'lucide-react';
+import {Copy,Check,RotateCcw,Pencil,Volume2,ChevronDown,ChevronLeft,ChevronRight,Paperclip,AlertCircle,Loader2,FileCode,ArrowUpRight,Search,BookOpen} from 'lucide-react';
+import {composerModes} from './ComposerModes';
 
 import {Markdown} from '../components/Markdown';
 
 import {readAloud} from '../settings/voice';
 
 export function visibleMessages(conversation:any){if(!conversation)return [];const all=conversation.messages??[];if(!conversation.headId)return all.filter((message:any)=>message.role!=='tool');const map=new Map<string,any>(all.map((message:any)=>[message.id,message]));const chain:any[]=[];const seen=new Set();let id=conversation.messagePageHeadId??conversation.headId;while(id&&!seen.has(id)){seen.add(id);const message=map.get(id);if(!message)break;chain.unshift(message);id=message.parentId;}return chain.filter(message=>message.role!=='tool'&&(message.role!=='assistant'||message.content||message.reasoning||message.status==='generating'||message.tool_calls?.length||message.runId===conversation.activeRunId&&conversation.activeRunId||message.error));}
+
+function MessageModeBadges({message}:{message:any}){
+ const mode=message.taskMode&&message.taskMode!=='chat'?composerModes.find(m=>m.id===message.taskMode):null;
+ const research=message.researchStrategy==='deep_search'?{label:'Deep Search',icon:Search}:message.researchStrategy==='deep_research'?{label:'Deep Research',icon:BookOpen}:null;
+ if(!mode&&!research)return null;
+ return <div className="message-mode-badges">
+  {mode&&(()=>{const Icon=mode.icon;return <span className="composer-tag-pill"><Icon size={13}/><span>{mode.label}</span></span>;})()}
+  {research&&(()=>{const Icon=research.icon;return <span className="composer-tag-pill"><Icon size={13}/><span>{research.label}</span></span>;})()}
+ </div>;
+}
 
 function Message({message,siblings,onRetry,onEdit,onFeedback,onBranch,artifactCards,allMessages,activities,voiceSettings,running,research,onResearchResume,onArtifact}:any){
 
@@ -43,7 +54,7 @@ function Message({message,siblings,onRetry,onEdit,onFeedback,onBranch,artifactCa
 
   {message.attachments?.length>0&&<div className="message-attachments">{message.attachments.map((file:any)=><a key={file.id} href={file.url} target="_blank" rel="noopener"><Paperclip size={15}/>{file.name}</a>)}</div>}
 
-  {isUser?<>{artifactCards(message,0,[message])}{message.content&&<Markdown text={message.content}/>}</>:responsePhases(message,activities).map((phase:any,index:number,phases:any[])=>{const phaseIds=new Set(phase.toolMessageIds??phase.messageIds);const live=activities.filter((item:any)=>item.messageId?phaseIds.has(item.messageId):index===phases.length-1);const tools=responseActivities(phase,allMessages,live).map((item:any)=>!running&&!item.result?{...item,result:{status:'interrupted',summary:'Work stopped'}}:item);return <ResponsePhase files={<><MemoryResults tools={tools}/><PlanResults tools={tools}/><FileResults tools={tools}/></>} key={phase.renderKey} message={phase} activity={tools.length?<InlineActivity activities={tools}/>:null} activeToolName={tools.filter((item:any)=>!item.result).at(-1)?.name} workingWithTools={tools.some((item:any)=>!item.result&&item.phase!=='preparing')} artifactCards={artifactCards(phase,index,phases)}/>;})}
+  {isUser?<><MessageModeBadges message={message}/>{artifactCards(message,0,[message])}{message.content&&<Markdown text={message.content}/>}</>:responsePhases(message,activities).map((phase:any,index:number,phases:any[])=>{const phaseIds=new Set(phase.toolMessageIds??phase.messageIds);const live=activities.filter((item:any)=>item.messageId?phaseIds.has(item.messageId):index===phases.length-1);const tools=responseActivities(phase,allMessages,live).map((item:any)=>!running&&!item.result?{...item,result:{status:'interrupted',summary:'Work stopped'}}:item);return <ResponsePhase files={<><MemoryResults tools={tools}/><PlanResults tools={tools}/><FileResults tools={tools}/></>} key={phase.renderKey} message={phase} activity={tools.length?<InlineActivity activities={tools}/>:null} activeToolName={tools.filter((item:any)=>!item.result).at(-1)?.name} workingWithTools={tools.some((item:any)=>!item.result&&item.phase!=='preparing')} artifactCards={artifactCards(phase,index,phases)}/>;})}
 
   {research&&research.runId===message.runId&&<ResearchProgress research={research} onResume={!running?onResearchResume:undefined} onArtifact={(id:string)=>onArtifact({id})}/>}
 

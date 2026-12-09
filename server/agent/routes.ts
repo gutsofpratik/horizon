@@ -1,5 +1,8 @@
 import {requestEdition} from '../runtime/edition.ts';
 import {sessionCommand} from './control.ts';
+import {activeMessages} from './context.ts';
+import {generate} from '../providers/adapter.ts';
+import {resolveProvider} from '../providers/credentials.ts';
 import {hookSchema,lifecycleEvents} from '../runtime/hooks.ts';
 import {randomUUID} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {Agent} from './orchestrator.ts';import {ToolRegistry} from '../tools/registry.ts';import {z} from 'zod';
@@ -28,6 +31,32 @@ export function registerAgentRoutes(app:FastifyInstance,context:AppContext,tools
  app.post('/api/conversations/:id/hooks',async(request:any)=>{const chat=agent.conversation(request.params.id);if(!chat||chat.incognito)throw new Error('Choose a saved conversation');const hook=hookSchema.parse(request.body);if(!tools.tools.has(hook.tool)||hook.tool.startsWith('lifecycle_')||['toolkit','programmatic_tools'].includes(hook.tool))throw new Error('Choose an executable hook target');return context.store.put('lifecycle_hooks',{...hook,id:randomUUID(),conversationId:chat.id});});
  app.delete('/api/conversations/:id/hooks/:hook',async(request:any)=>{const hook=context.store.get('lifecycle_hooks',request.params.hook);if(!hook||hook.conversationId!==request.params.id)throw new Error('Hook not found in this conversation');context.store.delete('lifecycle_hooks',hook.id);return {removed:true};});
  app.get('/api/conversations/:id/queue',async(request:any)=>{if(!agent.conversation(request.params.id))throw new Error('Conversation not found');return {messages:queue.list(request.params.id)};});
+ app.post('/api/conversations/:id/regenerate-title',async(request:any,reply)=>{
+  const chat=agent.conversation(request.params.id);
+  if(!chat)return reply.code(404).send({error:'Conversation not found'});
+  const history=activeMessages(chat).filter((m:any)=>['user','assistant'].includes(m.role)&&String(m.content??'').trim()).slice(-6);
+  const firstUser=history.find((m:any)=>m.role==='user')?.content??history[0]?.content??'';
+  const fallbackTitle=String(firstUser).replace(/\s+/g,' ').trim().slice(0,60)||'New conversation';
+  let title='';
+  const settings=context.store.get('settings','main');
+  const providerId=chat.providerId||settings?.providerId;
+  const model=chat.model||settings?.model;
+  const provider=providerId?context.store.get('providers',providerId):undefined;
+  if(provider&&model&&history.length){
+   try{
+    const excerpt=history.map((m:any)=>`${m.role}: ${String(m.content??'').slice(0,400)}`).join('\n');
+    let out='';
+    for await(const chunk of generate(resolveProvider(context,provider as any),{model,messages:[{role:'system',content:'Generate a concise 3 to 6 word title for this conversation. Return only the title with no quotes or markdown.'},{role:'user',content:excerpt}],maxTokens:32,thinking:false},AbortSignal.timeout(12000))){
+     if(chunk.type==='content'&&chunk.text)out+=chunk.text;
+    }
+    title=out.replace(/[\r\n]+/g,' ').replace(/^["'`#*:\s]+|["'`#*:\s]+$/g,'').trim().slice(0,120);
+   }catch{}
+  }
+  const nextTitle=title||fallbackTitle;
+  const updated=chat.incognito?{...chat,title:nextTitle}:context.store.put('conversations',{...chat,title:nextTitle});
+  if(chat.incognito)context.ephemeral.set(chat.id,updated);
+  return {title:nextTitle,conversation:updated};
+ });
  app.delete('/api/conversations/:id/queue/:job',async(request:any)=>({cancelled:queue.cancel(request.params.id,request.params.job)}));
  app.patch('/api/conversations/:id/queue/:job',async(request:any)=>queue.update(request.params.id,request.params.job,z.string().min(1).max(200000).parse(request.body.content)));
  app.post('/api/conversations/:id/queue/resume',async(request:any)=>queue.resume(request.params.id));

@@ -1,7 +1,22 @@
 import {requestEdition} from '../runtime/edition.ts';
-import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,writeFile,readFile,stat} from 'node:fs/promises';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {registerFile,workspaceRoot,projectKey,publicFile} from '../tools/files.ts';import type {ToolRegistry} from '../tools/registry.ts';
+import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,writeFile,readFile,stat} from 'node:fs/promises';import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {registerFile,workspaceRoot,projectKey,publicFile} from '../tools/files.ts';import type {ToolRegistry} from '../tools/registry.ts';
 export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:ToolRegistry){
  app.get('/api/conversations/:id/files',async(request:any,reply)=>{const chat=context.store.get('conversations',request.params.id)??context.ephemeral.get(request.params.id);if(!chat)return reply.code(404).send({error:'Conversation not found'});if(chat.incognito)return {files:[]};const scope=projectKey({conversationId:chat.id,projectId:chat.projectId});return {files:context.store.list('files').filter(file=>file.scope===scope&&!file.sourceFileId&&!file.artifactId).map(publicFile).sort((a:any,b:any)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')))};});
+ app.post('/api/conversations/:id/open-folder',async(request:any,reply)=>{
+  const chat=context.store.get('conversations',request.params.id)??context.ephemeral.get(request.params.id);
+  if(!chat)return reply.code(404).send({error:'Conversation not found'});
+  const dir=workspaceRoot({app:context,conversationId:chat.id,projectId:chat.projectId});
+  await mkdir(dir,{recursive:true});
+  let opened=false;
+  try{
+   const cmd=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open';
+   const child=spawn(cmd,[dir],{detached:true,stdio:'ignore',windowsHide:false});
+   child.on('error',()=>{});
+   child.unref();
+   opened=true;
+  }catch{}
+  return {path:dir,opened};
+ });
  const previewType=(file:any)=>{const extension=String(file.name).split('.').at(-1)?.toLowerCase();return ({html:'text/html',htm:'text/html',pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',txt:'text/plain',md:'text/plain',json:'text/plain',js:'text/plain',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',py:'text/plain',css:'text/plain',csv:'text/plain',log:'text/plain',xml:'text/plain',yaml:'text/plain',yml:'text/plain'} as Record<string,string>)[extension??'']??(/^text\//.test(file.mediaType??'')?'text/plain':undefined);};
  app.get('/api/files/:id/info',async(request:any,reply)=>{let file=context.store.get('files',request.params.id);if(!file)return reply.code(404).send({error:'File not found'});try{await context.ephemeral.get('fileRevisions')?.record(file);file=context.store.get('files',file.id)!;}catch{}const preview=file.previewFileId?context.store.get('files',file.previewFileId):file;return {...publicFile(file),absolutePath:undefined,mediaType:previewType(file)??file.mediaType,previewable:!!preview&&!!previewType(preview),previewUrl:preview?'/api/files/'+preview.id+'/preview?revision='+encodeURIComponent(file.contentHash??''):undefined,previewStale:!!file.previewFileId&&file.previewSourceHash!==file.contentHash};});
  app.get('/api/files/:id/versions',async(request:any,reply)=>{const file=context.store.get('files',request.params.id);if(!file)return reply.code(404).send({error:'File not found'});const service=context.ephemeral.get('fileRevisions');await service.record(file);return {revisions:service.history(file.id)};});

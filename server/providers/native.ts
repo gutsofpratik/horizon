@@ -1,4 +1,4 @@
-import {reasoningOptions,omitSampling,type ProviderModelOptions} from './model-options.ts';
+import {reasoningOptions,omitSampling,hasExplicitThinkingControl,type ProviderModelOptions} from './model-options.ts';
 import {randomUUID} from 'node:crypto';
 import type {GenerateRequest,Provider} from './adapter.ts';
 export const parseArguments=(value:any)=>{try{const parsed=typeof value==='string'?JSON.parse(value||'{}'):value??{};if(typeof parsed!=='object'||!parsed||Array.isArray(parsed))throw new Error();return {arguments:parsed};}catch{return {arguments:{},argumentError:'Tool arguments were malformed or incomplete JSON; no action was executed.'};}};
@@ -6,7 +6,7 @@ const args=(call:any)=>parseArguments(call.function?.arguments).arguments;
 const text=(message:any)=>typeof message.content==='string'?message.content:'';
 const imageType=(image:string)=>image.startsWith('iVBOR')?'image/png':image.startsWith('R0lGOD')?'image/gif':image.startsWith('UklGR')?'image/webp':'image/jpeg';
 const system=(r:GenerateRequest)=>r.messages.filter(m=>m.role==='system').map(text).join('\n\n');
-export function anthropicBody(r:GenerateRequest,options?:ProviderModelOptions){
+export function anthropicBody(r:GenerateRequest,options?:ProviderModelOptions,provider?:Pick<Provider,'id'|'type'|'azureApi'>,allowProviderDefault=true){
  const messages:any[]=[];
  for(const m of r.messages.filter(m=>m.role!=='system')){
   let content:any[];
@@ -16,23 +16,25 @@ export function anthropicBody(r:GenerateRequest,options?:ProviderModelOptions){
   const role=m.role==='assistant'?'assistant':'user';if(!content.length)continue;
   if(messages.at(-1)?.role===role)messages.at(-1).content.push(...content);else messages.push({role,content});
  }
- return {...reasoningOptions(r,options),model:r.model,messages,stream:true,max_tokens:r.maxTokens??4096,...(system(r)?{system:system(r)}:{}),...(!omitSampling(options)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.tools?.length?{tools:r.tools.map(t=>({name:t.function.name,description:t.function.description,input_schema:t.function.parameters})),tool_choice:{type:r.toolChoice==='required'&&!['anthropic-adaptive','anthropic-budget'].includes(options?.thinkingControl??'')?'any':'auto'}}:{})};
+ const reasoning=reasoningOptions(r,options,provider,allowProviderDefault) as any;
+ const thinkingActive=hasExplicitThinkingControl(options)?['anthropic-adaptive','anthropic-budget'].includes(options!.thinkingControl):Boolean(reasoning.thinking&&reasoning.thinking.type!=='disabled');
+ return {...reasoning,model:r.model,messages,stream:true,max_tokens:r.maxTokens??(/claude-(?:3[-.]7|4)/i.test(r.model)?16384:8192),...(system(r)?{system:system(r)}:{}),...(!omitSampling(options,r,provider,allowProviderDefault)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.tools?.length?{tools:r.tools.map(t=>({name:t.function.name,description:t.function.description,input_schema:t.function.parameters})),tool_choice:{type:r.toolChoice==='required'&&!thinkingActive?'any':'auto'}}:{})};
 }
-export function geminiBody(r:GenerateRequest,options?:ProviderModelOptions){
+export function geminiBody(r:GenerateRequest,options?:ProviderModelOptions,provider?:Pick<Provider,'id'|'type'|'azureApi'>,allowProviderDefault=true){
  const contents:any[]=[];const names=new Map<string,string>();for(const m of r.messages)for(const c of m.tool_calls??[])names.set(c.id,c.function.name);
  for(const m of r.messages.filter(m=>m.role!=='system')){
   const parts=m.providerData?.gemini??(m.role==='tool'?[{functionResponse:{id:m.tool_call_id,name:m.tool_name??names.get(m.tool_call_id)??'tool',response:{result:text(m)}}}]:[...(text(m)?[{text:text(m)}]:[]),...(m.images??[]).map((data:string)=>({inlineData:{mimeType:imageType(data),data}})),...(m.tool_calls??[]).map((c:any)=>({functionCall:{id:c.id,name:c.function.name,args:args(c)},...(c.providerData?.thoughtSignature?{thoughtSignature:c.providerData.thoughtSignature}:{})}))]);
   if(!parts.length)continue;const role=m.role==='assistant'?'model':'user';if(contents.at(-1)?.role===role)contents.at(-1).parts.push(...parts);else contents.push({role,parts});
  }
- return {contents,...(system(r)?{systemInstruction:{parts:[{text:system(r)}]}}:{}),generationConfig:{...reasoningOptions(r,options),...(!omitSampling(options)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.maxTokens!==undefined?{maxOutputTokens:r.maxTokens}:{}),...(r.outputFormat?{responseMimeType:'application/json'}:{})},...(r.tools?.length?{tools:[{functionDeclarations:r.tools.map(t=>({name:t.function.name,description:t.function.description,parametersJsonSchema:t.function.parameters}))}],toolConfig:{functionCallingConfig:{mode:r.toolChoice==='required'?'ANY':'AUTO'}}}:{})};
+ return {contents,...(system(r)?{systemInstruction:{parts:[{text:system(r)}]}}:{}),generationConfig:{...reasoningOptions(r,options,provider,allowProviderDefault),...(!omitSampling(options,r,provider,allowProviderDefault)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.maxTokens!==undefined?{maxOutputTokens:r.maxTokens}:{}),...(r.outputFormat?{responseMimeType:'application/json'}:{})},...(r.tools?.length?{tools:[{functionDeclarations:r.tools.map(t=>({name:t.function.name,description:t.function.description,parametersJsonSchema:t.function.parameters}))}],toolConfig:{functionCallingConfig:{mode:r.toolChoice==='required'?'ANY':'AUTO'}}}:{})};
 }
-export function responsesBody(r:GenerateRequest,options?:ProviderModelOptions){
+export function responsesBody(r:GenerateRequest,options?:ProviderModelOptions,provider?:Pick<Provider,'id'|'type'|'azureApi'>,allowProviderDefault=true){
  const input=r.messages.flatMap(m=>{
   if(m.role==='tool')return [{type:'function_call_output',call_id:m.tool_call_id,output:text(m)}];
   if(m.providerData?.responses)return m.providerData.responses;
   return [...(text(m)||m.images?.length?[{role:m.role,content:[...(text(m)?[{type:m.role==='assistant'?'output_text':'input_text',text:text(m)}]:[]),...(m.images??[]).map((data:string)=>({type:'input_image',image_url:`data:${imageType(data)};base64,${data}`}))]}]:[]),...(m.tool_calls??[]).map((c:any)=>({type:'function_call',call_id:c.id,name:c.function.name,arguments:JSON.stringify(args(c))}))];
  });
- return {...reasoningOptions(r,options),model:r.model,input,stream:true,store:false,include:['reasoning.encrypted_content'],...(r.maxTokens!==undefined?{max_output_tokens:r.maxTokens}:{}),...(!omitSampling(options)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.outputFormat?{text:{format:{type:'json_object'}}}:{}),...(r.tools?.length?{tools:r.tools.map(t=>({type:'function',name:t.function.name,description:t.function.description,parameters:t.function.parameters,strict:false})),tool_choice:r.toolChoice??'auto'}:{})};
+ return {...reasoningOptions(r,options,provider,allowProviderDefault),model:r.model,input,stream:true,store:false,include:['reasoning.encrypted_content'],...(r.maxTokens!==undefined?{max_output_tokens:r.maxTokens}:{}),...(!omitSampling(options,r,provider,allowProviderDefault)&&r.temperature!==undefined?{temperature:r.temperature}:{}),...(r.outputFormat?{text:{format:{type:'json_object'}}}:{}),...(r.tools?.length?{tools:r.tools.map(t=>({type:'function',name:t.function.name,description:t.function.description,parameters:t.function.parameters,strict:false})),tool_choice:r.toolChoice??'auto'}:{})};
 }
 const usage=(value:any)=>({...value,input:value?.input_tokens??value?.promptTokenCount,output:value?.output_tokens??value?.candidatesTokenCount,prompt_tokens:value?.input_tokens??value?.promptTokenCount,completion_tokens:value?.output_tokens??value?.candidatesTokenCount});
 export async function* nativeEvents(records:AsyncIterable<any>,type:Provider['type']):AsyncGenerator<any>{

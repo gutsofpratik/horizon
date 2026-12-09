@@ -17,18 +17,9 @@ import {useRef,useEffect,useState} from 'react';
 
 import {ArrowUp,Plus,Square,Mic,Pause,Paperclip,X,Folder,Loader2,Search,BookOpen,Globe,FileText,Puzzle} from 'lucide-react';import {ModelPicker} from './ModelPicker';import {ComposerMenu} from './ComposerMenu';
 import {api} from '../app/api';
+import {resolveComposerContextState} from './context-limit';
 
-function inferDefaultContextTokens(name:string):number|null{
- const n=(name||'').toLowerCase();
- if(!n)return null;
- if(/gemini/.test(n))return 1000000;
- if(/claude/.test(n))return 200000;
- if(/gpt-4o|gpt-4-turbo|gpt-4\.1|o1|o3|o4|llama-?3\.[123]|gemma-?3/.test(n))return 128000;
- if(/deepseek/.test(n))return 65536;
- if(/qwen|mistral|mixtral|command-r|phi-?3\.5|phi-?4/.test(n))return 32768;
- if(/gemma-?2|llama-?3(?:\b|[^.])/.test(n))return 8192;
- return null;
-}
+
 
 const KNOWN_SITES:Record<string,string>={
  'youtube.com':'YouTube','youtu.be':'YouTube','github.com':'GitHub','google.com':'Google',
@@ -56,18 +47,19 @@ function extractChatDomain(raw:string){
 export function Composer({text,setText,onSend,running,onCancel,models,settings,onModel,onSettings,onRefresh,attachments,artifacts=[],onUpload,onRemoveAttachment,projects,projectId,onProject,onCustomize,onOpenSettings,incognito=false,contextUsedTokens=0,skills=[],tools=[],layout='welcome',memoryEnabled=true,onMemoryChange,onError,onMode}:{[key:string]:any}){
  const [usageOpen,setUsageOpen]=useState(false);
  const [modelContextTokens,setModelContextTokens]=useState<number|null>(null);
+ const [usingModelDefaults,setUsingModelDefaults]=useState(false);
  const [urlTags,setUrlTags]=useState<{url:string;title:string;domain:string}[]>([]);
  const [brokenFavs,setBrokenFavs]=useState<Record<string,boolean>>({});
  const urlTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
 
  useEffect(()=>{
-  if(!settings.providerId||!settings.model){setModelContextTokens(null);return;}
+  if(!settings.providerId||!settings.model){setModelContextTokens(null);setUsingModelDefaults(false);return;}
   let active=true;
   api('/model-configuration?providerId='+encodeURIComponent(settings.providerId)+'&model='+encodeURIComponent(settings.model))
-   .then(data=>{if(active)setModelContextTokens(typeof data?.contextTokens==='number'&&data.contextTokens>0?data.contextTokens:null);})
-   .catch(()=>{if(active)setModelContextTokens(null);});
+   .then(data=>{if(active){setModelContextTokens(typeof data?.contextTokens==='number'&&data.contextTokens>0?data.contextTokens:null);setUsingModelDefaults(!!data?.usingModelDefaults);}})
+   .catch(()=>{if(active){setModelContextTokens(null);setUsingModelDefaults(false);}});
   return()=>{active=false;};
- },[settings.providerId,settings.model]);
+ },[settings.providerId,settings.model,settings.modelDefaults?.minimumContext]);
 
 
 
@@ -103,7 +95,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
 
 
- const picker=<ModelPicker onSettings={onSettings} onOpenSettings={onOpenSettings} memoryEnabled={memoryEnabled} onMemoryChange={onMemoryChange} disabled={running} thinking={settings.thinking} reasoningEffort={settings.reasoningEffort} onEffort={(reasoningEffort:string)=>onSettings({...settings,reasoningEffort,thinking:reasoningEffort!=='none'})} models={models} model={settings.model} providerId={settings.providerId} onChange={onModel} onRefresh={onRefresh}/>;
+ const picker=<ModelPicker onSettings={onSettings} onOpenSettings={onOpenSettings} memoryEnabled={memoryEnabled} onMemoryChange={onMemoryChange} disabled={false} thinking={settings.thinking} reasoningEffort={settings.reasoningEffort} onEffort={(reasoningEffort:string)=>onSettings({...settings,reasoningEffort,thinking:reasoningEffort!=='none'})} models={models} model={settings.model} providerId={settings.providerId} onChange={onModel} onRefresh={onRefresh}/>;
 
 
 
@@ -113,11 +105,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
  const activeMode=workspaceMode(settings.accessMode)==='cowork'?'cowork':'chat';
  const selectedModel=models.find((item:any)=>item.id===settings.model&&item.providerId===settings.providerId);
- const contextLimit=Number(modelContextTokens??selectedModel?.runtimeInfo?.contextTokens??selectedModel?.contextLength??inferDefaultContextTokens(selectedModel?.name??settings.model)??settings.numCtx??8192);
- const draftTokens=Math.ceil((text?.length??0)/4);
- const usedTokens=Math.max(0,Number(contextUsedTokens??0)+draftTokens);
- const usagePct=Math.min(100,Math.round((usedTokens/Math.max(1,contextLimit))*100));
- const remainingTokens=Math.max(0,contextLimit-usedTokens);
+ const {contextLimit,isModelDefault,usedTokens,usagePct,remainingTokens}=resolveComposerContextState({settings,selectedModel,modelContextTokens,usingModelDefaults,contextUsedTokens,draftText:text});
  const r=7,circ=2*Math.PI*r,dashOffset=circ-(usagePct/100)*circ;
  const activeModeItem=settings.composerMode&&settings.composerMode!=='chat'?composerModes.find(m=>m.id===settings.composerMode):null;
  const activeResearch=settings.researchStrategy==='deep_search'?{label:'Deep Search',icon:Search}:settings.researchStrategy==='deep_research'?{label:'Deep Research',icon:BookOpen}:null;
@@ -154,7 +142,8 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
   }
   return false;
  };
- const contextMeter=<div className="context-meter-wrap"><button type="button" className="icon-button context-meter-btn" aria-label={`Context window usage: ${usagePct}% (${usedTokens.toLocaleString()} / ${contextLimit.toLocaleString()} tokens)`} title={`Context: ${usedTokens.toLocaleString()} / ${contextLimit.toLocaleString()} tokens (${usagePct}%)`} onClick={()=>setUsageOpen(!usageOpen)}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r={r} fill="none" stroke="var(--line)" strokeWidth="2.2"/><circle cx="9" cy="9" r={r} fill="none" stroke={usagePct>=85?'#bd5744':'var(--accent)'} strokeWidth="2.2" strokeDasharray={circ} strokeDashoffset={dashOffset} strokeLinecap="round" transform="rotate(-90 9 9)"/></svg></button>{usageOpen&&<><div className="popover-dismiss" style={{zIndex:69}} onClick={()=>setUsageOpen(false)}/><div className="context-meter-popover" role="dialog" aria-label="Context window usage"><strong>Context window</strong><div className="context-meter-bar"><div style={{width:usagePct+'%'}}/></div><div className="context-meter-stats"><div><span>Used</span><strong>{usedTokens.toLocaleString()} tokens ({usagePct}%)</strong></div><div><span>Remaining</span><strong>{remainingTokens.toLocaleString()} tokens</strong></div><div><span>Limit</span><strong>{contextLimit.toLocaleString()} tokens</strong></div></div></div></>}</div>;
+ const contextLabel=contextLimit!==null?`${usedTokens.toLocaleString()} / ${contextLimit.toLocaleString()} tokens (${usagePct}%)${isModelDefault?' · Model default':''}`:`${usedTokens.toLocaleString()} tokens · Provider-managed`;
+ const contextMeter=<div className="context-meter-wrap"><button type="button" className="icon-button context-meter-btn" aria-label={`Context window usage: ${contextLabel}`} title={`Context: ${contextLabel}`} onClick={()=>setUsageOpen(!usageOpen)}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r={r} fill="none" stroke="var(--line)" strokeWidth="2.2"/><circle cx="9" cy="9" r={r} fill="none" stroke={usagePct>=85?'#bd5744':'var(--accent)'} strokeWidth="2.2" strokeDasharray={circ} strokeDashoffset={dashOffset} strokeLinecap="round" transform="rotate(-90 9 9)"/></svg></button>{usageOpen&&<><div className="popover-dismiss" style={{zIndex:69}} onClick={()=>setUsageOpen(false)}/><div className="context-meter-popover" role="dialog" aria-label="Context window usage"><strong>Context window</strong><div className="context-meter-bar"><div style={{width:usagePct+'%'}}/></div><div className="context-meter-stats"><div><span>Used</span><strong>{usedTokens.toLocaleString()} tokens{contextLimit!==null?` (${usagePct}%)`:''}</strong></div>{remainingTokens!==null&&<div><span>Remaining</span><strong>{remainingTokens.toLocaleString()} tokens</strong></div>}<div><span>Limit</span><strong>{contextLimit!==null?`${contextLimit.toLocaleString()} tokens${isModelDefault?' (Model default)':''}`:'Provider-managed'}</strong></div></div></div></>}</div>;
  return <div className={'composer-wrap '+layout+'-composer'} data-layout={layout} onDragOver={event=>{if(event.dataTransfer.types.includes('Files'))event.preventDefault();}} onDrop={event=>{if(event.dataTransfer.files.length){event.preventDefault();event.stopPropagation();onUpload([...event.dataTransfer.files]);}}}>{sketch&&<SketchDialog onClose={()=>setSketch(false)} onAttach={onUpload} onError={onError}/ >}{mentions.menu}<div className={'composer '+(attachments.length?'has-attachments ':'')+(hasInlineTags?'has-tags':'')}>
 
  {attachments.length>0&&<div className="attachment-chips">{attachments.map((attachment:any)=><span className="attachment-chip" key={attachment.id}><Paperclip size={13}/>{attachment.name}<button aria-label={'Remove '+attachment.name} onClick={()=>onRemoveAttachment(attachment.id)}><X size={12}/></button></span>)}</div>}
@@ -179,7 +168,7 @@ export function Composer({text,setText,onSend,running,onCancel,models,settings,o
 
 
 
- </div><div className="composer-actions">{picker}{contextMeter}{voice.recording||voice.busy?<div className="voice-inline" data-recording={voice.recording}><span className="voice-wave" aria-hidden="true">{Array.from({length:9},(_,index)=><i key={index} style={{height:3+voice.level*(5+(index%4)*3)}}/>)}</span><button className="icon-button voice-pause" aria-label={voice.busy?'Finishing dictation':'Stop dictation'} disabled={voice.busy} onClick={()=>void voice.stop()}>{voice.busy?<Loader2 size={17} className="spin"/>:<Pause size={17} fill="currentColor"/>}</button></div>:<button className="icon-button" aria-label="Dictate" onClick={dictate}><Mic size={17}/></button>}{running?<>{(text.trim()||attachments.length>0||urlTags.length>0)&&<button className="send-button" aria-label="Queue message" disabled={voice.recording||voice.busy} onClick={sendWithUrls}><ArrowUp size={18}/></button>}{!text.trim()&&!attachments.length&&!urlTags.length&&<button className="send-button stop" aria-label="Stop generation" onClick={onCancel}><Square size={15} fill="currentColor"/></button>}</>:<button className="send-button" aria-label="Send message" disabled={voice.recording||voice.busy||!text.trim()&&!attachments.length&&!urlTags.length||!models.some((item:any)=>item.id===settings.model&&item.providerId===settings.providerId)} onClick={sendWithUrls}><ArrowUp size={18}/></button>}</div></div></div>
+ </div><div className="composer-actions">{picker}{contextMeter}{voice.recording||voice.busy?<div className="voice-inline" data-recording={voice.recording}><span className="voice-wave" aria-hidden="true">{Array.from({length:9},(_,index)=><i key={index} style={{height:3+voice.level*(5+(index%4)*3)}}/>)}</span><button className="icon-button voice-pause" aria-label={voice.busy?'Finishing dictation':'Stop dictation'} disabled={voice.busy} onClick={()=>void voice.stop()}>{voice.busy?<Loader2 size={17} className="spin"/>:<Pause size={17} fill="currentColor"/>}</button></div>:<button className="icon-button" aria-label="Dictate" onClick={dictate}><Mic size={17}/></button>}{running?<>{(text.trim()||attachments.length>0||urlTags.length>0)&&<button className="send-button" aria-label="Queue message" disabled={voice.recording||voice.busy} onClick={sendWithUrls}><ArrowUp size={18}/></button>}<button className="send-button stop" aria-label="Stop generation" onClick={onCancel}><Square size={15} fill="currentColor"/></button></>:<button className="send-button" aria-label="Send message" disabled={voice.recording||voice.busy||!text.trim()&&!attachments.length&&!urlTags.length||!models.some((item:any)=>item.id===settings.model&&item.providerId===settings.providerId)} onClick={sendWithUrls}><ArrowUp size={18}/></button>}</div></div></div>
 
 
 

@@ -11,7 +11,8 @@
 .connection-model-field input{flex:1;min-width:0}
 .question-card .question-options{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;gap:8px}
 .question-options>button{width:100%;text-align:left;display:flex;flex-direction:column;gap:4px}
-.question-card footer{display:flex;justify-content:space-between;gap:12px}
+.question-card footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.question-card footer .primary-button,.question-card footer .secondary-button{border-radius:999px;padding:9px 18px}
 .library-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .library-filters .search-input{flex:1;min-width:180px}
 .library-filters .choice-trigger{width:auto;min-width:116px;max-width:200px}

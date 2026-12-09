@@ -5,10 +5,11 @@ import {dirname,join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {promisify} from 'node:util';
 import JSZip from 'jszip';
+import type {FastifyInstance} from 'fastify';
 import type {AppContext} from '../app.ts';
 import {installationVerified,rememberInstallation} from '../runtime/installation-stamp.ts';
 import {registerOwnedProcess} from '../runtime/managed-process.ts';
-import {usesManagedSearch} from './connection.ts';
+import {LOCAL_SEARXNG_URL,usesManagedSearch} from './connection.ts';
 
 const revision='41017942909eb759cf3f0ed820d7b8001582ef0a';
 const digest='3d57d0f96b5e04f4b153bf2dee57abd295e1e62cfe6ad78117cca0760aa5a5e9';
@@ -120,6 +121,9 @@ export class WindowsSearxng {
    '  enable_metrics: false',
    'search:',
    '  formats: [json]',
+   'outgoing:',
+   '  request_timeout: 8.0',
+   '  max_request_timeout: 12.0',
    'server:',
    '  secret_key: "'+randomBytes(32).toString('hex')+'"',
    '  limiter: false',
@@ -188,4 +192,25 @@ export class WindowsSearxng {
    throw new Error('SearXNG Python setup failed'+(details?': '+details:'. Check the bundled Python runtime.'));
   }
  }
+}
+
+export function registerManagedSearch(app:FastifyInstance,context:AppContext){
+ if(process.platform!=='win32')return undefined;
+ const existing=context.ephemeral.get('windowsSearxng') as WindowsSearxng|undefined;
+ if(existing)return existing;
+ const stopping=new AbortController();
+ const searxng=new WindowsSearxng(context,stopping.signal);
+ context.ephemeral.set('windowsSearxng',searxng);
+ app.addHook('preClose',async()=>stopping.abort());
+ app.addHook('onListen',async()=>{
+  const settings=context.store.get('settings','main');
+  if(!usesManagedSearch(settings??{}))return;
+  context.ephemeral.set('searchHealth',{ready:false,starting:true,provider:LOCAL_SEARXNG_URL});
+  void searxng.start().catch(error=>{
+   if(!stopping.signal.aborted){
+    context.ephemeral.set('searchHealth',{ready:false,provider:LOCAL_SEARXNG_URL,error:(error instanceof Error?error.message:String(error)).slice(0,1000)});
+   }
+  });
+ });
+ return searxng;
 }

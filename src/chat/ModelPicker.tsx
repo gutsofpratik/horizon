@@ -1,11 +1,12 @@
 import {createPortal} from 'react-dom';
 import {useState,useEffect} from 'react';
-import {ChevronDown,Search,Check,Eye,Wrench,RefreshCw,Compass,Cloud,ArrowLeft,Cpu,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
+import {ChevronDown,Search,Eye,Wrench,RefreshCw,Compass,Cloud,ArrowLeft,Monitor,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
 import {api,shortModel} from '../app/api';
 import {ProviderLogo} from './ProviderLogo';
 
 const effortLevels=['none','low','medium','high'] as const;
 const effortLabels=['None','Mild','Medium','High'] as const;
+const effortHints=['Direct answer · fastest','Light reasoning budget','Balanced depth & speed','Maximum reasoning depth'] as const;
 function modelDisplayName(name:string){
  const value=shortModel(name);
  const label=(value.split(/\s+·\s+/).at(-1)??value).split(/[\\/]/).at(-1)??value;
@@ -148,7 +149,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
   const sizeBadge=extractSizeLabel(item.name);
   return <div className={'model-big-row'+(current?' selected':'')} role="option" aria-selected={current} key={item.providerId+item.id} onClick={()=>{if(!current){onChange(item);setOpen(false);}}}>
    <div className="model-big-info">
-    <div className="model-big-title"><span className="model-name-badge"><ProviderLogo name={item.name} publisher={item.providerName} modelId={item.id}/><strong>{modelDisplayName(item.name)}</strong></span>{sizeBadge&&<span className="model-size-pill">{sizeBadge}</span>}{current&&<Check size={14} className="model-check-accent"/>}</div>
+    <div className="model-big-title"><span className="model-name-inline"><ProviderLogo name={item.name} publisher={item.providerName} modelId={item.id}/><strong>{modelDisplayName(item.name)}</strong></span>{sizeBadge&&<span className="model-size-pill">{sizeBadge}</span>}{current&&<span className="model-selected-badge">Selected</span>}</div>
     <small>{item.providerName}</small>
     <span className="capabilities">{item.capabilities?.includes('thinking')&&<span>Thinking</span>}{item.capabilities?.includes('vision')&&<span><Eye size={11}/>Vision</span>}{item.capabilities?.includes('tools')&&<span><Wrench size={11}/>Tools</span>}</span>
    </div>
@@ -173,14 +174,15 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
  return <div className="model-picker">
   <button className="model-trigger" aria-label="Select model" disabled={disabled} aria-expanded={open} onClick={event=>{
    const rect=event.currentTarget.getBoundingClientRect();
-   const above=rect.top>260;
-   const width=Math.min(620,window.innerWidth-24);
-   setPosition({left:Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width)),...(above?{bottom:window.innerHeight-rect.top+8,maxHeight:Math.min(620,rect.top-20)}:{top:rect.bottom+8,maxHeight:Math.min(620,window.innerHeight-rect.bottom-20)}),width});
+   const spaceBelow=window.innerHeight-rect.bottom-16;
+   const spaceAbove=rect.top-16;
+   const above=spaceBelow<180&&spaceAbove>spaceBelow;
+   const width=Math.min(360,window.innerWidth-24);
+   setPosition({left:Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width)),...(above?{bottom:window.innerHeight-rect.top+8,maxHeight:Math.min(540,spaceAbove)}:{top:rect.bottom+8,maxHeight:Math.min(540,spaceBelow)}),width});
    if(!open){setQuery('');setSubView('list');setMenuFor(null);void onRefresh?.();}
    setOpen(!open);
   }}>
-   <span className="model-name-badge">{selected&&<ProviderLogo name={selected.name} publisher={selected.providerName} modelId={selected.id}/>}<span className="model-name">{selected?modelDisplayName(selected.name):'Select model'}</span>{supported&&<span className="model-mode-label">{effortLabels[effortIndex]}</span>}</span>
-   <ChevronDown size={14}/>
+   <span className="model-name-badge">{selected&&<ProviderLogo name={selected.name} publisher={selected.providerName} modelId={selected.id}/>}<span className="model-name">{selected?modelDisplayName(selected.name):'Select model'}</span>{supported&&<span className="model-mode-label">{effortLabels[effortIndex]}</span>}<ChevronDown size={14}/></span>
   </button>
 
   {open&&createPortal(<>
@@ -198,22 +200,22 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
 
     {subView==='list'&&<>
      <div className="model-big-tabs" role="tablist">
-      <button type="button" role="tab" aria-selected={tab==='device'} onClick={()=>setTab('device')}><Cpu size={14}/>On-device</button>
-      <button type="button" role="tab" aria-selected={tab==='discover'} onClick={()=>setTab('discover')}><Compass size={14}/>Discover</button>
-      <button type="button" role="tab" aria-selected={tab==='favorites'} onClick={()=>setTab('favorites')}><Star size={14}/>Favorites</button>
-      <button type="button" role="tab" aria-selected={tab==='cloud'} onClick={()=>setTab('cloud')}><Cloud size={14}/>Cloud</button>
+      <button type="button" role="tab" aria-label="On-device" title="On-device" aria-selected={tab==='device'} onClick={()=>setTab('device')}><Monitor size={16}/></button>
+      <button type="button" role="tab" aria-label="Discover" title="Discover" aria-selected={tab==='discover'} onClick={()=>setTab('discover')}><Compass size={16}/></button>
+      <button type="button" role="tab" aria-label="Favorites" title="Favorites" aria-selected={tab==='favorites'} onClick={()=>setTab('favorites')}><Star size={16}/></button>
+      <button type="button" role="tab" aria-label="Cloud" title="Cloud" aria-selected={tab==='cloud'} onClick={()=>setTab('cloud')}><Cloud size={16}/></button>
      </div>
 
      <div className="model-search-row">
       <label className="model-search"><Search size={15}/><input aria-label="Search models" placeholder={tab==='discover'?'Search downloadable models…':'Search models…'} value={query} onChange={event=>setQuery(event.target.value)} autoFocus/></label>
-      <button type="button" className={'icon-button model-search-cloud'+(tab==='cloud'?' active':'')} aria-label="Cloud connections" title="Cloud connections" onClick={()=>setTab('cloud')}><Cloud size={16}/></button>
+      {tab==='cloud'&&<button type="button" className="icon-button model-search-cloud" aria-label="Add connection" title="Add connection" onClick={()=>{setOpen(false);onOpenSettings?.('models');}}><Cloud size={16}/></button>}
      </div>
 
      {error&&<p className="danger form-note">{error}</p>}
 
      <div className="model-options model-big-list" role="listbox" aria-label="Models">
       {tab==='device'&&<>
-       {localModels.length>0?localModels.map(renderInstalledRow):<div className="model-empty-box"><p>No on-device models found.</p><button type="button" className="secondary-button compact" onClick={()=>setTab('discover')}><Compass size={14}/>Discover models</button></div>}
+       {localModels.length>0?localModels.map(renderInstalledRow):<div className="model-empty-box"><p>No on-device models found.</p></div>}
       </>}
 
       {tab==='discover'&&<>
@@ -230,10 +232,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
       </>}
 
       {tab==='cloud'&&<>
-       {cloudModels.length>0?<>
-        {cloudModels.map(renderInstalledRow)}
-        <div className="model-cloud-footer"><button type="button" className="secondary-button compact" onClick={()=>{setOpen(false);onOpenSettings?.('models');}}><Plus size={14}/>Add Connection</button></div>
-       </>:<div className="model-cloud-empty">
+       {cloudModels.length>0?cloudModels.map(renderInstalledRow):<div className="model-cloud-empty">
         <Cloud size={26}/>
         <strong>No connected models</strong>
         <p>Connect a provider to use cloud models or coding agents.</p>
@@ -248,9 +247,20 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
      </div>
 
      {selected&&(tab==='device'||tab==='cloud')&&<div className="model-effort">
-      <label className="effort-slider"><span>Effort mode <strong>{supported?effortLabels[effortIndex]:unknown?'Not checked':'Unavailable'}</strong></span><input type="range" aria-label="Reasoning effort" aria-valuetext={effortLabels[effortIndex]} min={0} max={3} step={1} value={effortIndex} disabled={!supported||disabled} onChange={event=>onEffort(effortLevels[Number(event.target.value)])}/></label>
-      <div className="effort-scale">{effortLabels.map((label,index)=><button key={label} type="button" aria-pressed={index===effortIndex} disabled={!supported||disabled} onClick={()=>onEffort(effortLevels[index])}>{label}</button>)}</div>
-      {!supported&&<p className="form-note">{unknown?'Refresh models to check reasoning support.':'This model does not report a reasoning control.'}</p>}
+      <div className="effort-header">
+       <span className="effort-title">Effort mode</span>
+       <span className={'effort-status-pill'+(supported&&effortIndex>0?' active':'')}>{supported?effortLabels[effortIndex]:unknown?'Not checked':'Unavailable'}</span>
+      </div>
+      <div className="effort-segmented" role="radiogroup" aria-label="Reasoning effort">
+       {effortLabels.map((label,index)=>{
+        const active=supported&&index===effortIndex;
+        return <button key={label} type="button" role="radio" aria-checked={active} aria-pressed={index===effortIndex} className={'effort-segment'+(active?' active':'')} disabled={!supported||disabled} onClick={()=>onEffort(effortLevels[index])}>
+         <span className="effort-bars" aria-hidden="true">{[0,1,2].map(bar=><i key={bar} className={index>bar?'filled':''}/>)}</span>
+         <span>{label}</span>
+        </button>;
+       })}
+      </div>
+      <p className="effort-note">{supported?effortHints[effortIndex]:unknown?'Refresh models to check reasoning support.':'This model does not report a reasoning control.'}</p>
      </div>}
     </>}
 

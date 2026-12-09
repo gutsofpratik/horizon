@@ -1,10 +1,9 @@
 import {useState} from 'react';import {api,save} from '../app/api';
-import {isDesktopEdition} from '../platform/edition';
 export function SearchConnections({settings,update,onError,testAction,busy}:any){
  const [key,setKey]=useState(''),[endpoint,setEndpoint]=useState(settings.searchApiUrl??''),[saving,setSaving]=useState(false),[notice,setNotice]=useState('');
  const mode=settings.searchProvider??'auto',external=['brave','tavily','custom'].includes(mode),hasKey=(settings.searchApiKeyProviders??[]).includes(mode);
  const legacySearxng='http://127.0.0.1:8081';
- const managedWindows=isDesktopEdition&&/\bWindows\b/i.test(navigator.userAgent);
+ const managedWindows=/\bWindows\b/i.test(navigator.userAgent);
  const customSearxng=managedWindows&&String(settings.searchUrl??'').trim().replace(/\/+$/,'')===legacySearxng?'':settings.searchUrl??'';
  const saveKey=async(value:string)=>{setSaving(true);try{const result=await api('/search/credentials',{method:'POST',body:JSON.stringify({provider:mode,apiKey:value})});setKey('');update({searchApiKeyProviders:result.providers});setNotice(value?'API key saved':'API key removed');}catch(error){onError((error as Error).message);}finally{setSaving(false);}};
  return <><h3>Web search</h3><label className="checkbox-label"><input type="checkbox" checked={settings.webSearchEnabled!==false} onChange={event=>update({webSearchEnabled:event.target.checked})}/>Allow web search</label>

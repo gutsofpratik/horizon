@@ -95,6 +95,7 @@ export async function* streamCopilotModel(
  });
  const subscription=agent.run(input).subscribe({
   next(event){
+   if(signal.aborted||controller.signal.aborted)return;
    if(event.type===EventType.CUSTOM){
     const item=event as CustomEvent;
     if(item.name==='horizon.provider.event')pending.push(item.value);
@@ -106,13 +107,28 @@ export async function* streamCopilotModel(
   error(error){failure??=error;complete=true;notify();},
   complete(){complete=true;notify();},
  });
+ const onAbort=()=>{
+  controller.abort();
+  failure??=signal.reason instanceof Error?signal.reason:new DOMException('Run cancelled','AbortError');
+  complete=true;
+  pending.length=0;
+  subscription.unsubscribe();
+  notify();
+ };
+ if(signal.aborted){onAbort();}
+ else{signal.addEventListener('abort',onAbort,{once:true});}
  try{
   while(!complete||pending.length){
-   while(pending.length)yield pending.shift();
+   while(pending.length){
+    if(signal.aborted)break;
+    yield pending.shift();
+   }
+   if(signal.aborted)break;
    if(!complete)await new Promise<void>(resolve=>{wake=resolve;});
   }
   if(failure!==undefined)throw failure;
  }finally{
+  signal.removeEventListener('abort',onAbort);
   controller.abort();
   subscription.unsubscribe();
  }
