@@ -132,12 +132,12 @@ try{
  await cp(source,join(notices,'7z2606-src.tar.xz'));
  await releaseFiles(stage);
  // The standalone extractor handles ZIP64 and long Windows skill paths.
- const archive=join(archiveDir,'backend.zip');
+ const archive=join(archiveDir,'backend.7z');
  const portableTemp=join(archiveDir,'portable.zip');
  await symlink(stage,portableRoot,'junction');
  const results=await Promise.allSettled([
   (async()=>{
-   await run(archiver,['a','-tzip','-mx=0',archive,'backend'],{cwd:stage});
+   await run(archiver,['a','-t7z','-mx=3','-mmt=8',archive,'backend'],{cwd:stage});
    await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,'/DARCHIVE_EXTRACTOR='+extractor,...signingDefines,resolve('installer/Horizon.nsi')]);
   })(),
   run(archiver,['a','-tzip','-mx=5',portableTemp,'Horizon'],{cwd:archiveDir})

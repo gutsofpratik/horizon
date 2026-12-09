@@ -1,5 +1,5 @@
 Unicode true
-SetCompressor /SOLID lzma
+SetCompressor zlib
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
@@ -82,14 +82,16 @@ Section "Horizon desktop and bundled runtimes (required)" Core
  File "${STAGE}\Setup-Dependencies.cmd"
  InitPluginsDir
  SetOutPath "$PLUGINSDIR"
- File /oname=horizon-backend.zip "${BACKEND_ARCHIVE}"
+ SetCompress off
+ File /oname=horizon-backend.7z "${BACKEND_ARCHIVE}"
+ SetCompress auto
  File /oname=horizon-extract.exe "${ARCHIVE_EXTRACTOR}"
  SetOutPath "$INSTDIR"
  DetailPrint "Extracting Horizon's bundled backend and runtimes..."
- nsExec::ExecToLog '"$PLUGINSDIR\horizon-extract.exe" x -y "-o$INSTDIR" "$PLUGINSDIR\horizon-backend.zip"'
+ nsExec::ExecToLog '"$PLUGINSDIR\horizon-extract.exe" x -y "-o$INSTDIR" "$PLUGINSDIR\horizon-backend.7z"'
  Pop $0
  Delete "$PLUGINSDIR\horizon-extract.exe"
- Delete "$PLUGINSDIR\horizon-backend.zip"
+ Delete "$PLUGINSDIR\horizon-backend.7z"
  ${If} $0 != 0
   SetErrorLevel 1
   MessageBox MB_OK|MB_ICONSTOP "Horizon could not extract its bundled runtimes. See the installation details and rerun setup." /SD IDOK
