@@ -285,7 +285,7 @@ npm run build:engine
 npm run desktop
 ~~~
 
-The desktop host starts its backend with hidden child processes. For a self-hosted browser interface use npm run dev during development or npm run build followed by npm start. The web host binds to loopback; sign in with the host access token from the locally reported credential-file path. Never publish that file or token.
+The desktop host starts its backend with hidden child processes. For web development, run `npm run dev` and open `http://127.0.0.1:5173`. For a production web build, run `npm run build` followed by `npm start` and open `http://127.0.0.1:3002`. The web host binds to loopback and opens directly by default. Set `PORT` before startup to use a different web API port.
 
 Component builds: build:web-host, build:engine, build:ui and build:inference. Package boundaries keep desktop services out of the web host. Existing internal environment names and data paths retain OPENCLAUDE for compatibility with saved installations.
 
