@@ -1,6 +1,6 @@
 # Horizon v1.0.0
 
-This release contains the Horizon v1.0.0 source code. **The Windows x64 preview is available.** v1.0.0 builds for macOS and Linux are coming soon. [Windows x64 preview](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0-windows-preview.1) · [Horizon v0.3.3 desktop builds](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
+This release contains the Horizon v1.0.0 source code, Windows x64 installer, and portable ZIP. v1.0.0 builds for macOS and Linux are coming soon. [Horizon v1.0.0](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Horizon v0.3.3 desktop builds](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
 
 ## What's new in v1.0.0
 
