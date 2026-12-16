@@ -1,8 +1,30 @@
-# Horizon
+<h1 align="center">
+  <img src="public/horizon.svg" width="48" height="48" alt=""><br>
+  Horizon
+</h1>
 
-Horizon is a desktop and web AI workspace for chat, coding, research, and documents. Work with local models or connect a provider, and keep conversations, files, and tools together in a project.
+<p align="center">
+  <a href="https://github.com/gutsofpratik/horizon/actions/workflows/quality.yml"><img src="https://img.shields.io/github/actions/workflow/status/gutsofpratik/horizon/quality.yml?branch=main&amp;label=CI&amp;logo=github" alt="Source quality CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-245B9E" alt="MIT license"></a>
+  <a href="#install-horizon"><img src="https://img.shields.io/badge/Download-Free-26733A" alt="Free to download"></a>
+</p>
 
-[Download v2.0.0](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0) · [Tool catalog](docs/TOOL_CATALOG.md) · [Horizon Models](https://github.com/gutsofpratik/Horizon-Models) · [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills)
+<p align="center">
+  Horizon is a desktop and web AI workspace for chat, coding, research, and documents. Work with local models or connect a provider, and keep conversations, files, and tools together in a project.
+</p>
+
+<p align="center">
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-x64_setup-A3482F?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg3djdIMHpNOSAwaDd2N0g5ek0wIDloN3Y3SDB6TTkgOWg3djdIOXoiLz48L3N2Zz4%3D" alt="Download the Windows x64 installer"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-x64_AppImage-A3482F?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download the Linux x64 AppImage"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0">All v2.0.0 downloads</a> ·
+  <a href="docs/TOOL_CATALOG.md">Tool catalog</a> ·
+  <a href="https://github.com/gutsofpratik/Horizon-Models">Horizon Models</a> ·
+  <a href="https://github.com/gutsofpratik/Horizon-Skills">Horizon Skills</a>
+</p>
 
 ![Horizon v2.0.0 chat workspace in the light theme](docs/images/v2/chat.png)
 
@@ -43,7 +65,7 @@ These are captures of the v2.0.0 shared interface in the web edition with demo d
 
 ## Install Horizon
 
-Packages appear on the [v2.0.0 release page](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0) as their platform builds finish.
+All three desktop builds are available on the [v2.0.0 release page](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0).
 
 | Platform | Downloads | Installation |
 | --- | --- | --- |
