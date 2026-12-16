@@ -32,9 +32,9 @@ Horizon is a desktop and web AI workspace for chat, coding, research, and docume
 
 These are captures of the v2.0.0 shared interface in the web edition with demo data.
 
-| Project workspace | Incognito in dark mode |
+| Project workspace | Incognito in light mode |
 | --- | --- |
-| ![Project workspace showing conversations, instructions, and project context](docs/images/v2/project.png) | ![Incognito conversation in dark mode with the white frame and status label](docs/images/v2/incognito.png) |
+| ![Project workspace showing conversations, instructions, and project context](docs/images/v2/project.png) | ![Incognito conversation in light mode with the black frame and status label](docs/images/v2/incognito.png) |
 
 | Plugins | Activity sidebar | Model menu |
 | --- | --- | --- |
