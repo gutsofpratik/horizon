@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import JSZip from 'jszip';
 import {readWindowsLoader} from './release/windows-loader.mjs';
 import {bundleWindowsComputerUse,bundleWindowsGenOffice} from './release/windows-tool-packs.mjs';
+import {repairZip64} from './release/repair-zip64.mjs';
 
 const root=process.cwd(),platform=process.platform,arch=process.arch;
 if(!['win32','darwin','linux'].includes(platform))throw new Error('Unsupported desktop platform');
@@ -52,7 +53,9 @@ if(platform==='darwin'){
  if(apps.length!==1)throw new Error('Expected one macOS app bundle');
  // ditto preserves the app bundle's resource layout and executable metadata.
  await mkdir('release',{recursive:true});
- await run('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',join(targetRoot,'bundle/macos',apps[0]),resolve('release',`Horizon-${pkg.version}-${platform}-${arch}.zip`)]);
+ const appZip = resolve('release',`Horizon-${pkg.version}-${platform}-${arch}.zip`);
+ await run('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',join(targetRoot,'bundle/macos',apps[0]),appZip]);
+ await repairZip64(appZip);
 }else{
  zip.file(platform==='win32'?'Horizon.exe':'Horizon',await readFile(join(targetRoot,'claude-local-desktop'+(platform==='win32'?'.exe':''))),{unixPermissions:0o755});
  if(platform==='win32')zip.file('WebView2Loader.dll',await readWindowsLoader(targetRoot,arch));

@@ -26,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 #[cfg(feature = "copilot")]
 mod copilot;
 mod extensions;
+pub mod tool_session;
 
 const TURN_LIMIT: usize = 24;
 const RECOVERY_LIMIT: usize = 2;
@@ -240,9 +241,25 @@ impl Engine {
         for check in &input.checks {
             validate_command(check)?;
         }
-        let session = self.store.session(&input.session_id)?;
-        let workspace = self.store.workspace(&session.workspace_id)?;
         let intent = route(input.intent, &input.prompt);
+        let (run, state) = self.start_active(&input.session_id, intent, &input.prompt, input.checks.clone())?;
+        let engine = self.clone();
+        let run_id = run.id.clone();
+        tokio::spawn(async move {
+            engine.drive(&run_id, state, input).await;
+        });
+        Ok(run)
+    }
+
+    fn start_active(
+        &self,
+        session_id: &str,
+        intent: Intent,
+        prompt: &str,
+        checks: Vec<CommandSpec>,
+    ) -> Result<(Run, Arc<Active>)> {
+        let session = self.store.session(session_id)?;
+        let workspace = self.store.workspace(&session.workspace_id)?;
         let mut active = self.active.lock().unwrap();
         ensure!(
             !active
@@ -253,25 +270,20 @@ impl Engine {
         );
         let (run, event) = self
             .store
-            .start(input.session_id.clone(), intent, &input.prompt)?;
+            .start(session_id.to_owned(), intent, prompt)?;
         let state = Arc::new(Active {
             workspace,
             intent,
             cancel: CancellationToken::new(),
             pending: Mutex::new(None),
             tools: Mutex::default(),
-            checks: input.checks.clone(),
+            checks,
             saved_checks: Mutex::default(),
             loaded_skills: Mutex::default(),
         });
         active.insert(run.id.clone(), state.clone());
         self.publish(event);
-        let engine = self.clone();
-        let run_id = run.id.clone();
-        tokio::spawn(async move {
-            engine.drive(&run_id, state, input).await;
-        });
-        Ok(run)
+        Ok((run, state))
     }
 
     pub fn run(&self, id: &str) -> Result<Run> {
