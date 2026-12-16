@@ -13,9 +13,22 @@ export async function readWindowsLoader(directory,arch){
    if(error.code==='ENOENT')return [];
    throw error;
   });
+  const outputs=[];
   for(const entry of entries){
-   if(!entry.isDirectory()||!entry.name.startsWith('webview2-com-sys-'))continue;
-   const candidate=await readIfPresent(join(builds,entry.name,'out',arch,name));
+   if(!entry.isDirectory())continue;
+   const build=join(builds,entry.name);
+   if(entry.name.startsWith('webview2-com-sys-')){
+    outputs.push(join(build,'out'));
+   }else if(entry.name==='webview2-com-sys'){
+    // Cargo can group build-script outputs under the crate name and fingerprint.
+    const fingerprints=await readdir(build,{withFileTypes:true});
+    for(const fingerprint of fingerprints){
+     if(fingerprint.isDirectory())outputs.push(join(build,fingerprint.name,'out'));
+    }
+   }
+  }
+  for(const output of outputs){
+   const candidate=await readIfPresent(join(output,arch,name));
    if(!candidate)continue;
    if(bytes&&!bytes.equals(candidate))throw new Error('Multiple WebView2 loaders found. Use a clean Cargo target directory.');
    bytes=candidate;
