@@ -1230,7 +1230,7 @@
     },
     {
       "name": "ask_user",
-      "schema_hash": "f29bf981e56647b6bee268331e06023440409f751f5a367349e9c3a33504380f",
+      "schema_hash": "8414a8b9ec94c31f716629a54ba12bef461dfb8745db8a86a8ff85a915af16ba",
       "disposition": "unverified",
       "evidence_kind": "local-service",
       "fixtures": [
@@ -1474,7 +1474,7 @@
     },
     {
       "name": "web_fetch",
-      "schema_hash": "99d9f14d7cbf2084bf1097232a6eba4343817f94476725c91f70b4a20f95c14e",
+      "schema_hash": "46250b27d89946670805a1cd4a6fc8048a15b509ac9e2acec8c5b45fba60b838",
       "disposition": "unverified",
       "evidence_kind": "code-contract",
       "fixtures": [
@@ -2418,7 +2418,7 @@
     },
     {
       "name": "document_genoffice_render",
-      "schema_hash": "8cead822868ecbe1c91e67e6113dae003897c5b2b81bbfe3d7797b3b299394f5",
+      "schema_hash": "3520eb37467381c636eb18a556f2ce3f634fd82a2626c0b88d830ef0f968f664",
       "disposition": "unverified"
     },
     {
@@ -4190,7 +4190,7 @@
     },
     {
       "name": "computer",
-      "schema_hash": "b3a14f71abbb937c136ff74501bc2751a372c3b217c40e0f27de79af1781dd34",
+      "schema_hash": "02dbdc5580c16fd004175193df6aaa7b123ccd1769ab95a928dca1e0b89288bf",
       "disposition": "category",
       "evidence_kind": "code-contract",
       "fixtures": [
@@ -4231,7 +4231,7 @@
     },
     {
       "name": "web",
-      "schema_hash": "ca62dd2d52068715e29ce70a795520e23e1e28342dfe11ce032f8087a1438924",
+      "schema_hash": "48e172734f1e8c1b62564ce6efebf26397c8efae031dd779649daaafd7911284",
       "disposition": "category",
       "members": [
         "web_parse_html",
@@ -4253,7 +4253,7 @@
     },
     {
       "name": "documents",
-      "schema_hash": "579e8354ef40c77fe85e99b4966b326a97db38a4d9bc4c9dc2626a8267b64c3e",
+      "schema_hash": "4149582b539f2873659070a2fd96cda95f3674de1738f66d1024f77623115dc0",
       "disposition": "category",
       "members": [
         "document_extract",
