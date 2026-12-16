@@ -11,7 +11,7 @@ const scheduleInput=z.object({name:z.string().min(1).max(120),prompt:z.string().
 export class Scheduler{
  private timer:ReturnType<typeof setInterval>|undefined;private busy=false;
  constructor(private app:AppContext,private now=()=>Date.now()){}
- list(conversationId?:string){return this.app.store.list('schedules').filter(s=>!conversationId||s.conversationId===conversationId).sort((a,b)=>a.nextRunAt.localeCompare(b.nextRunAt));}
+ list(conversationId?:string){return this.app.store.list('schedules').filter(s=>!conversationId||s.conversationId===conversationId).sort((a,b)=>{const first=Date.parse(a.nextRunAt),second=Date.parse(b.nextRunAt);return (Number.isFinite(first)?first:Infinity)-(Number.isFinite(second)?second:Infinity)||a.id.localeCompare(b.id);});}
  create(input:z.infer<typeof scheduleInput>,conversationId:string,edition='web'){
   const body=scheduleInput.parse(input);liveClock(body.time_zone);const conversation=this.app.store.get('conversations',conversationId);if(!conversation||conversation.incognito)throw new Error('Schedules require a saved conversation');if(Date.parse(body.run_at)<=this.now())throw new Error('Choose a future run_at including its UTC offset');if(this.list().filter(s=>s.enabled).length>=100)throw new Error('Maximum of 100 active schedules reached');
   return this.app.store.put('schedules',{id:randomUUID(),conversationId,edition,name:body.name,prompt:body.prompt,timeZone:body.time_zone,nextRunAt:body.run_at,repeatSeconds:body.repeat_seconds,enabled:true,status:'scheduled',createdAt:new Date(this.now()).toISOString()});

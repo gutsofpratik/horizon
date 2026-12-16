@@ -17,7 +17,7 @@ export async function processIdentity(pid:number):Promise<string|null>{
 }
 /** Only processes with a matching OS creation identity may be reaped. */
 export class ProcessSupervisor {
- private children=new Map<string,{child:ChildProcess;record:ProcessRecord}>();private records:ProcessRecord[]=[];private writeQueue=Promise.resolve();private registrations=new Set<Promise<any>>();private closing=false;private hostIdentity:string|null=null;
+ private children=new Map<string,{child:ChildProcess;record:ProcessRecord}>();private records:ProcessRecord[]=[];private writeQueue=Promise.resolve();private registrations=new Set<Promise<any>>();private pendingChildren=new WeakMap<ChildProcess,Promise<unknown>>();private closing=false;private hostIdentity:string|null=null;
  constructor(private directory:string){}
  private persist(){const snapshot=JSON.stringify({version:2,host:{pid:process.pid,identity:this.hostIdentity},processes:this.records},null,2);this.writeQueue=this.writeQueue.catch(()=>{}).then(async()=>{await mkdir(this.directory,{recursive:true});const file=join(this.directory,'processes.json'),temp=file+'.'+randomUUID();await writeFile(temp,snapshot,{mode:0o600});await rename(temp,file);});return this.writeQueue;}
  async recover(){let old:ProcessRecord[]=[],host:any;try{const registry=JSON.parse(await readFile(join(this.directory,'processes.json'),'utf8'));old=registry.processes??[];host=registry.host;}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw new Error('Process registry is unreadable; recovery stopped without terminating anything');}
@@ -40,7 +40,7 @@ export class ProcessSupervisor {
   try{process.kill(record.processGroup&&process.platform!=='win32'?-record.processGroup:record.pid,'SIGTERM');}catch{return;}await new Promise(resolve=>setTimeout(resolve,500));if(await processIdentity(record.pid)!==record.identity){for(const member of members){if(await processIdentity(member.pid)===member.identity)try{process.kill(member.pid,'SIGKILL');}catch{}}return;}
   if(process.platform==='win32')await exec('taskkill.exe',['/PID',String(record.pid),'/T','/F'],{windowsHide:true,timeout:5000}).catch(()=>{});else try{process.kill(record.processGroup?-record.processGroup:record.pid,'SIGKILL');}catch{}
  }
- adopt(child:ChildProcess,kind:string,executable:string,processGroup?:number){const task=this.adoptRecord(child,kind,executable,processGroup);this.registrations.add(task);void task.finally(()=>this.registrations.delete(task)).catch(()=>{});return task;}
+ adopt(child:ChildProcess,kind:string,executable:string,processGroup?:number){const task=this.adoptRecord(child,kind,executable,processGroup);this.registrations.add(task);this.pendingChildren.set(child,task);void task.finally(()=>{this.registrations.delete(task);this.pendingChildren.delete(child);}).catch(()=>{});return task;}
  private async adoptRecord(child:ChildProcess,kind:string,executable:string,processGroup?:number){
   if(this.closing){child.kill('SIGTERM');return;}
   if(!child.pid||child.exitCode!==null)return;
@@ -68,6 +68,22 @@ export class ProcessSupervisor {
   return {id:id??randomUUID(),pid:child.pid!,stop:()=>this.stopChild(child)};
  }
  snapshot(){return this.records.map(record=>({...record}));}
+ async stopChildTree(child:ChildProcess){
+  await this.pendingChildren.get(child);
+  const owned=[...this.children.values()].find(item=>item.child===child);
+  if(!owned){
+   if(child.exitCode!==null||child.signalCode!==null||!child.pid)return;
+   throw new Error('Cannot confirm the worker belongs to this Horizon session');
+  }
+  const {pid,identity}=owned.record;
+  if(!identity||await processIdentity(pid)!==identity){
+   if(child.exitCode!==null||child.signalCode!==null)return;
+   throw new Error('Cannot confirm the worker identity before stopping it');
+  }
+  if(process.platform!=='win32')return this.terminate(owned.record);
+  // Stopping the root first would lose Windows' process tree. Target only our recorded worker.
+  await exec('taskkill.exe',['/PID',String(pid),'/T','/F'],{windowsHide:true,timeout:5000});
+ }
  async stopChild(child:ChildProcess){const owned=[...this.children.values()].find(item=>item.child===child);if(owned)return this.terminate(owned.record);if(child.exitCode===null&&!child.killed)child.kill('SIGTERM');}
  async close(){this.closing=true;await Promise.allSettled([...this.registrations]);await Promise.all([...this.records].map(record=>this.terminate(record)));await this.writeQueue;}
 }

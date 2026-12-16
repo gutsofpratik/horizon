@@ -12,7 +12,7 @@ export async function* normalizeEvents(records:AsyncIterable<any>,provider:'olla
  for await(const record of records){
   if(record.error)throw new Error(typeof record.error==='string'?record.error:record.error.message??'Model request failed');
   if(provider==='ollama'){
-   const message=record.message??{};if(message.content)yield {type:'content',text:message.content};if(message.thinking)yield {type:'reasoning',text:message.thinking};
+   const message=record.message??{};if(message.thinking)yield {type:'reasoning',text:message.thinking};if(message.content)yield {type:'content',text:message.content};
    for(const call of message.tool_calls??[]){ollamaCalls.push({type:'tool_call',id:call.id??randomUUID(),name:call.function.name,...toolArguments(call.function.arguments)});}
    if(record.done&&!finished){if(ollamaCalls.length&&record.done_reason&&record.done_reason!=='stop')throw new Error('Ollama tool generation did not complete: '+record.done_reason+'; no tool was executed');for(const call of ollamaCalls)yield call;finished=true;yield {type:'done',reason:record.done_reason,usage:{input:record.prompt_eval_count,output:record.eval_count,prompt_tokens:record.prompt_eval_count,completion_tokens:record.eval_count,duration:record.total_duration}};}
   }else{
@@ -20,7 +20,9 @@ export async function* normalizeEvents(records:AsyncIterable<any>,provider:'olla
    const choice=record.choices?.[0];const delta=choice?.delta??{};
    if(delta.openclaude_phase)yield {type:'model_status',phase:delta.openclaude_phase};
    if(delta.openclaude_progress)yield {type:'model_progress',...delta.openclaude_progress};
-   if(delta.content)yield {type:'content',text:delta.content};if(delta.reasoning_content??delta.reasoning)yield {type:'reasoning',text:delta.reasoning_content??delta.reasoning};
+   const reasoning=delta.reasoning_content??delta.reasoning;
+   if(typeof reasoning==='string'&&reasoning)yield {type:'reasoning',text:reasoning};
+   if(delta.content)yield {type:'content',text:delta.content};
    for(const part of delta.tool_calls??[]){const index=part.index??0;const previous=calls.get(index)??{id:part.id??randomUUID(),name:'',arguments:''};if(typeof part.function?.argument_error==='string')(previous as any).argumentError=part.function.argument_error;if(part.id)previous.id=part.id;if(part.function?.name)previous.name+=part.function.name;previous.arguments+=part.function?.arguments??'';if(previous.arguments.length>1024*1024)throw new Error('Model tool arguments are too large');calls.set(index,previous);yield {type:'tool_progress',id:previous.id,name:previous.name,argumentBytes:Buffer.byteLength(previous.arguments)};}
    if(choice?.finish_reason||record.__done){if(!finished){if(calls.size&&choice?.finish_reason&&!['stop','tool_calls','function_call'].includes(choice.finish_reason))throw new Error('Model tool generation did not complete: '+choice.finish_reason+'; no tool was executed');for(const call of calls.values()){if(!call.name)throw new Error('Missing tool name');yield {type:'tool_call',id:call.id,name:call.name,...toolArguments(call.arguments),...(call.argumentError?{arguments:{},argumentError:call.argumentError}:{})};}finished=true;finalReason=choice?.finish_reason;}}
    if(record.__done&&finished&&!emittedDone){emittedDone=true;yield {type:'done',reason:finalReason,usage:finalUsage};}

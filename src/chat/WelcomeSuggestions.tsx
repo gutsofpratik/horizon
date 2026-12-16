@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {PenLine,BookOpen,Code2,Globe,ArrowUpRight} from 'lucide-react';
 const categories={
  Write:{icon:PenLine,topics:['a short story set on a night train','a thank-you note to a mentor','a product launch announcement','a personal essay about starting over','an invitation to a community event','a clear project proposal','a newsletter about a surprising discovery','a dialogue between two unlikely friends','a memorable opening for a speech','a polite request for feedback','a vivid description of a quiet city','a friendly introduction for a portfolio'],patterns:['Help me draft {topic}. Ask about the audience and tone first.','Give me three distinct approaches to {topic}, then help me choose one.','Work with me on {topic}, starting with an engaging opening.','Create a concise outline for {topic}, with concrete examples.','Help me make {topic} feel natural, specific, and memorable.','Show me a playful version and a thoughtful version of {topic}.']},
@@ -8,7 +8,15 @@ const categories={
 };
 export type SuggestionCategory=keyof typeof categories;
 export function freshSuggestions(category:SuggestionCategory,seen:Set<string>,random=Math.random){const {topics,patterns}=categories[category];let pool=patterns.flatMap(pattern=>topics.map(topic=>pattern.replace('{topic}',topic))).filter(prompt=>!seen.has(prompt));if(pool.length<3){const recent=[...seen].slice(-3);seen.clear();for(const prompt of recent)seen.add(prompt);pool=patterns.flatMap(pattern=>topics.map(topic=>pattern.replace('{topic}',topic))).filter(prompt=>!seen.has(prompt));}const result:string[]=[];while(result.length<3&&pool.length){const index=Math.floor(random()*pool.length);const [prompt]=pool.splice(index,1);seen.add(prompt);result.push(prompt);}return result;}
-export function WelcomeSuggestions({onChoose}:{onChoose:(prompt:string)=>void}){const [selected,setSelected]=useState<SuggestionCategory|null>(null),[suggestions,setSuggestions]=useState<string[]>([]);const history=useRef<Record<SuggestionCategory,Set<string>>>({Write:new Set(),Learn:new Set(),Code:new Set(),Explore:new Set()});const last=useRef<string[]>([]);
+export function WelcomeSuggestions({onChoose}:{onChoose:(prompt:string)=>void}){const [selected,setSelected]=useState<SuggestionCategory|null>(null),[suggestions,setSuggestions]=useState<string[]>([]);const history=useRef<Record<SuggestionCategory,Set<string>>>({Write:new Set(),Learn:new Set(),Code:new Set(),Explore:new Set()});const last=useRef<string[]>([]);const root=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  if(!selected)return;
+  const close=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setSelected(null);};
+  const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected(null);};
+  document.addEventListener('pointerdown',close);
+  document.addEventListener('keydown',escape);
+  return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);};
+ },[selected]);
  const choose=(category:SuggestionCategory)=>{const seen=history.current[category];for(const prompt of last.current)seen.add(prompt);const next=freshSuggestions(category,seen);last.current=next;setSelected(category);setSuggestions(next);};
- return <div className="welcome-suggestions"><div className="suggestions" aria-label="Prompt categories">{(Object.keys(categories) as SuggestionCategory[]).map(category=>{const Icon=categories[category].icon;return <button key={category} aria-pressed={selected===category} onClick={()=>choose(category)}><Icon size={15}/>{category}</button>;})}</div>{selected&&<div className="prompt-suggestions" aria-label={selected+' suggestions'}>{suggestions.map(prompt=><button key={prompt} onClick={()=>onChoose(prompt)}><span>{prompt}</span><ArrowUpRight size={15}/></button>)}</div>}</div>;
+ return <div ref={root} className="welcome-suggestions"><div className="suggestions" aria-label="Prompt categories">{(Object.keys(categories) as SuggestionCategory[]).map(category=>{const Icon=categories[category].icon;return <button key={category} aria-pressed={selected===category} onClick={()=>choose(category)}><Icon size={15}/>{category}</button>;})}</div>{selected&&<div className="prompt-suggestions" aria-label={selected+' suggestions'}>{suggestions.map(prompt=><button key={prompt} onClick={()=>onChoose(prompt)}><span>{prompt}</span><ArrowUpRight size={15}/></button>)}</div>}</div>;
 }

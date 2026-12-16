@@ -1,14 +1,14 @@
 import {ArtifactPanel} from '../artifacts/ArtifactPanel';
-import {type ChatTab,openArtifactInTabs,openArtifactsBrowserInTabs,syncArtifactUpdateInTabs} from './artifact-tabs';
+import {type ChatTab,openArtifactInTabs,openArtifactsBrowserInTabs,openFileInTabs,syncArtifactUpdateInTabs} from './artifact-tabs';
 import {GeneratedFileCard} from '../chat/FileResults';
 import {AgentView} from './AgentView';
+import {BrowserBookmarks} from '../browser/Bookmarks';
 import {WebBrowser} from '../browser/WebBrowser';
 import {WorkerTerminal} from './WorkerTerminal';
 import {useWorkspaceResize} from './useWorkspaceResize';
 import {FilePreview} from '../browser/FilePreview';
 import {LocalFileViewer,readLocalFileEntry,type LocalFileEntry} from './LocalFileViewer';
-import {registeredFileId} from '../browser/navigation';
-import {isDesktopEdition} from '../platform/edition';
+import {browserAddress,registeredFileId} from '../browser/navigation';
 import {ComputerControl,NativeTerminal,BrowserView} from '#desktop-ui';
 import {workspaceMode} from '../workspaces/profiles';
 import {useState,useEffect,useRef} from 'react';
@@ -41,10 +41,12 @@ function getDomain(raw:string){
 }
 function needsChromium(url:string){return /^https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|google\.com|github\.com|x\.com|twitter\.com|reddit\.com)(\/|$)/i.test(url);}
 
-function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,onOpenSettings,artifactRequest,artifactSync,conversationId,onActiveArtifactChange,onOpenArtifact}:{[key:string]:any}){
+function ChatSidePanel({files,artifacts=[],incognito=false,onUpload,onClose,onError,navigation,onOpenSettings,artifactRequest,artifactSync,fileRequest,conversationId,projectId,onActiveArtifactChange,onOpenArtifact}:{[key:string]:any}){
  const sizing=useWorkspaceResize();
  const [tabState,setTabState]=useState<{tabs:ChatTab[];activeTabId:string}>({tabs:[{id:'new-1',title:'New Tab',kind:'new'}],activeTabId:'new-1'});
  const {tabs,activeTabId}=tabState;
+ const [closingTabIds,setClosingTabIds]=useState<string[]>([]);
+ const [closingPanel,setClosingPanel]=useState(false);
  const setTabs=(updater:ChatTab[]|((prev:ChatTab[])=>ChatTab[]))=>setTabState(prev=>({...prev,tabs:typeof updater==='function'?updater(prev.tabs):updater}));
  const setActiveTabId=(id:string)=>setTabState(prev=>({...prev,activeTabId:id}));
  const [searchInput,setSearchInput]=useState('');
@@ -97,6 +99,11 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
  },[artifactRequest?.nonce]);
 
  useEffect(()=>{
+  if(!fileRequest?.file?.id)return;
+  setTabState(prev=>openFileInTabs(prev.tabs,fileRequest.file));
+ },[fileRequest?.nonce]);
+
+ useEffect(()=>{
   if(!artifactSync)return;
   setTabState(prev=>{
    const updated=syncArtifactUpdateInTabs(prev.tabs,artifactSync);
@@ -109,13 +116,14 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
   const fid=navigation.preview!==false?registeredFileId(navigation.url):undefined;
   const nextId='nav-'+navigation.id;
   setTabState(prev=>({
-   tabs:prev.tabs.some(t=>t.id===nextId)?prev.tabs:[...prev.tabs,{id:nextId,title:fid?'File preview':formatSiteTitle(navigation.url),kind:fid?'file':'url',url:navigation.url,fileId:fid,history:[navigation.url],historyIndex:0,reloadKey:0}],
+   tabs:prev.tabs.some(t=>t.id===nextId)?prev.tabs:[...prev.tabs,{id:nextId,title:fid?'File preview':formatSiteTitle(navigation.url),kind:fid?'file':'url',url:navigation.url,fileId:fid,useChromium:!fid&&needsChromium(navigation.url),history:[navigation.url],historyIndex:0,reloadKey:0}],
    activeTabId:nextId,
   }));
  },[navigation?.id]);
 
  const activeTab=tabs.find(t=>t.id===activeTabId)??tabs[0];
  const activeArtifact=activeTab?.kind==='artifact'?activeTab.artifact:null;
+ const browsing=activeTab?.kind==='url';
  useEffect(()=>{
   onActiveArtifactChange?.(activeArtifact);
  },[activeArtifact?.id,activeArtifact?.version,activeArtifact?.isDraft,activeArtifact?.draftStatus,activeTab?.id]);
@@ -127,11 +135,13 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
 
  const openNewTab=(tab?:Partial<ChatTab>)=>{
   const id='tab-'+crypto.randomUUID().slice(0,6);
-  const next:ChatTab={id,title:tab?.title??'New Tab',kind:tab?.kind??'new',url:tab?.url,fileId:tab?.fileId,localFile:tab?.localFile,history:tab?.url?[tab.url]:undefined,historyIndex:tab?.url?0:undefined,reloadKey:0};
+  const next:ChatTab={id,title:tab?.title??'New Tab',kind:tab?.kind??'new',url:tab?.url,fileId:tab?.fileId,localFile:tab?.localFile,useChromium:tab?.useChromium,history:tab?.url?[tab.url]:undefined,historyIndex:tab?.url?0:undefined,reloadKey:0};
   setTabState(prev=>({tabs:[...prev.tabs,next],activeTabId:id}));
  };
 
- const navigateTab=(url:string)=>{
+ const navigateTab=(value:string)=>{
+  let url:string;
+  try{url=browserAddress(value);}catch(error){onError((error as Error).message);return;}
   const useChromium=needsChromium(url);
   setTabs(prev=>prev.map(t=>{
    if(t.id!==activeTab?.id)return t;
@@ -154,16 +164,31 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
   setTabs(prev=>prev.map(t=>t.id===activeTab?.id?{...t,reloadKey:(t.reloadKey??0)+1}:t));
  };
 
+ const requestClosePanel=()=>{
+  if(closingPanel)return;
+  setClosingPanel(true);
+  setTimeout(()=>onClose?.(),170);
+ };
+
  const closeTab=(id:string,e:any)=>{
   e.stopPropagation();
+  if(closingTabIds.includes(id)||closingPanel)return;
   const closing=tabs.find(t=>t.id===id);
   if(closing?.localFile?.url)URL.revokeObjectURL(closing.localFile.url);
-  setTabState(prev=>{
-   const remaining=prev.tabs.filter(t=>t.id!==id);
-   if(!remaining.length){const fresh:ChatTab={id:'new-'+Date.now(),title:'New Tab',kind:'new'};return {tabs:[fresh],activeTabId:fresh.id};}
-   const nextActive=prev.activeTabId===id?remaining[remaining.length-1].id:prev.activeTabId;
-   return {tabs:remaining,activeTabId:nextActive};
-  });
+  const remaining=tabs.filter(t=>t.id!==id&&!closingTabIds.includes(t.id));
+  if(!remaining.length){requestClosePanel();return;}
+  setClosingTabIds(prev=>[...prev,id]);
+  setTimeout(()=>{
+   setClosingTabIds(prev=>prev.filter(item=>item!==id));
+   let emptied=false;
+   setTabState(prev=>{
+    const next=prev.tabs.filter(t=>t.id!==id);
+    if(!next.length){emptied=true;return prev;}
+    const nextActive=prev.activeTabId===id?next[next.length-1].id:prev.activeTabId;
+    return {tabs:next,activeTabId:nextActive};
+   });
+   if(emptied)requestClosePanel();
+  },130);
  };
 
  const openPickedFiles=async(picked:File[])=>{
@@ -224,13 +249,13 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
  const canGoBack=(activeTab?.historyIndex??0)>0;
  const canGoForward=(activeTab?.history?.length??0)>0&&(activeTab?.historyIndex??0)<(activeTab?.history?.length??1)-1;
 
- return <aside onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy';}}} onDrop={event=>{if(event.dataTransfer.files.length){event.preventDefault();event.stopPropagation();void openPickedFiles([...event.dataTransfer.files]);}}} ref={sizing.panel} className="activity-panel chat-side-panel" style={{width:sizing.width,flexShrink:0}} onClick={closePopovers}>
+ return <aside data-closing={closingPanel?'true':undefined} onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy';}}} onDrop={event=>{if(event.dataTransfer.files.length){event.preventDefault();event.stopPropagation();void openPickedFiles([...event.dataTransfer.files]);}}} ref={sizing.panel} className="activity-panel chat-side-panel" data-browser-view={browsing?'page':undefined} aria-label={browsing?'Horizon Browser':'Workspace panel'} style={{width:sizing.width,flexShrink:0}} onClick={closePopovers}>
   {sizing.handle}
   <div className="chat-side-tabbar">
    <div className="chat-side-tabs" role="tablist">
     {tabs.map(t=>{
      const domain=t.kind==='url'&&t.url?getDomain(t.url):'';
-     return <div key={t.id} role="tab" aria-selected={activeTab?.id===t.id} className={'chat-side-tab'+(activeTab?.id===t.id?' active':'')} onClick={()=>setActiveTabId(t.id)}>
+     return <div key={t.id} role="tab" aria-selected={activeTab?.id===t.id} data-closing={closingTabIds.includes(t.id)?'true':undefined} className={'chat-side-tab'+(activeTab?.id===t.id?' active':'')} onClick={()=>setActiveTabId(t.id)}>
       {t.kind==='url'&&(domain&&!brokenIcons[domain]?<img className="chat-tab-favicon" src={'https://www.google.com/s2/favicons?domain='+encodeURIComponent(domain)+'&sz=32'} alt="" onError={()=>setBrokenIcons(prev=>({...prev,[domain]:true}))}/>:<Globe size={13} className="chat-tab-globe"/>)}
       {t.kind==='artifact'&&<Code2 size={13} className="chat-tab-globe"/>}
       {t.kind==='artifacts'&&<Files size={13} className="chat-tab-globe"/>}
@@ -241,7 +266,8 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
     })}
     <button type="button" className="icon-button chat-side-newtab-btn" aria-label="New tab" onClick={()=>openNewTab()}><Plus size={14}/></button>
    </div>
-   <button type="button" className="icon-button" aria-label="Close panel" onClick={onClose}><X size={17}/></button>
+   {!incognito&&<BrowserBookmarks current={activeTab?.kind==='url'?{title:activeTab.title,url:browserState?.state?.url??currentUrl}:undefined} onOpen={item=>openNewTab({title:item.title,kind:'url',url:item.url,useChromium:needsChromium(item.url)})}/>}
+   <button type="button" className="icon-button" aria-label="Close panel" onClick={requestClosePanel}><X size={17}/></button>
   </div>
 
   {activeTab?.kind==='url'&&<div className="chat-browser-bar" onClick={e=>e.stopPropagation()}>
@@ -263,7 +289,7 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
    }}>
     <button type="button" className="icon-button omnibox-hover-btn" aria-label="View site information" title="View site information" onClick={()=>{closePopovers();setSiteInfoOpen(!siteInfoOpen);}}><Lock size={13}/></button>
     <input aria-label="Website address" value={urlFocused?urlText:cleanDisplayUrl(urlText)} onFocus={()=>{setUrlFocused(true);setUrlText(currentUrl);}} onBlur={()=>setUrlFocused(false)} onChange={e=>setUrlText(e.target.value)}/>
-    <a className="icon-button omnibox-hover-btn" href={currentUrl} target="_blank" rel="noreferrer" aria-label="Open in external browser" title="Open in external browser"><ExternalLink size={13}/></a>
+    <a className="icon-button omnibox-hover-btn" href={currentUrl} target="_blank" rel="noopener noreferrer" data-external-browser aria-label="Open in external browser" title="Open in external browser"><ExternalLink size={13}/></a>
     {siteInfoOpen&&<div className="chat-browser-popover site-info-popover"><strong>Site information</strong><small>{currentUrl}</small><span>Connection: Secure</span></div>}
    </form>
 
@@ -301,7 +327,7 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
   {deviceMode&&activeTab?.kind==='url'&&<div className="chat-device-toolbar"><span className="chat-device-label"><Smartphone size={13}/>Device</span><div className="chat-device-presets">{([['responsive','Responsive'],['mobile','Mobile · 390px'],['tablet','Tablet · 768px'],['desktop','Desktop · 1280px']] as const).map(([id,label])=><button key={id} type="button" className={devicePreset===id?'active':''} onClick={()=>setDevicePreset(id)}>{label}</button>)}</div><button type="button" className="icon-button" aria-label="Close device toolbar" onClick={()=>setDeviceMode(false)}><X size={13}/></button></div>}
   {toast&&<div className="chat-browser-toast">{toast}</div>}
 
-  <div className={'activity-scroll'+(activeTab?.kind==='url'||activeTab?.kind==='local-file'||activeTab?.kind==='artifact'?' browser-fill':'')}>
+  <div key={activeTab?.id} data-tab-anim="true" className={'activity-scroll'+(activeTab?.kind==='url'||activeTab?.kind==='local-file'||activeTab?.kind==='artifact'||activeTab?.kind==='file'?' browser-fill':'')}>
    {activeTab?.kind==='new'&&<div className="chat-newtab-center">
     <form className="chat-newtab-search" onSubmit={e=>{e.preventDefault();submitSearch(searchInput);}}>
      <Search size={16}/>
@@ -366,11 +392,11 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
     {matchingChatFiles.length>0&&<div className="chat-artifacts-files-section"><h4>Chat files</h4><div className="chat-artifacts-list">{matchingChatFiles.map((file:any)=><button type="button" key={file.id} className="chat-artifacts-row" onClick={()=>openNewTab({title:file.name??'File',kind:'file',fileId:file.id})}><span className="chat-artifacts-row-icon"><FileText size={16}/></span><span className="chat-artifacts-row-meta"><strong>{file.name}</strong><small>{file.mimeType||'File'}</small></span><ArrowUpRight size={14}/></button>)}</div></div>}
    </div>}
    {activeTab?.kind==='artifact'&&activeTab.artifact&&<ArtifactPanel embedded artifact={activeTab.artifact} onOpenFiles={openArtifactsList} onClose={()=>closeTab(activeTab.id,{stopPropagation:()=>{}})}/>}
-   {activeTab?.kind==='file'&&activeTab.fileId&&<FilePreview id={activeTab.fileId} onError={onError} onClose={()=>openNewTab()}/>}
+   {activeTab?.kind==='file'&&activeTab.fileId&&<FilePreview id={activeTab.fileId} conversationId={conversationId} projectId={projectId} onOpenFile={(file:any)=>setTabState(previous=>openFileInTabs(previous.tabs,file))} onError={onError} onClose={()=>closeTab(activeTab.id,{stopPropagation:()=>{}})}/>}
    {activeTab?.kind==='local-file'&&activeTab.localFile&&<LocalFileViewer file={activeTab.localFile} folderFiles={folderFiles.length?folderFiles:[activeTab.localFile]} onSelectFile={next=>setTabs(prev=>prev.map(t=>t.id===activeTab.id?{...t,title:next.name,localFile:next}:t))} onFolderLoaded={entries=>setFolderFiles(entries)}/>}
    {activeTab?.kind==='url'&&activeTab.url&&<div className={'chat-browser-frame-wrap'+(deviceMode?' device-mode preset-'+devicePreset:'')} style={{transform:`scale(${zoom/100})`,transformOrigin:'top left'}}>
     {activeTab.useChromium
-     ? <WebBrowser embedded navigation={{id:activeTab.id+'-'+(activeTab.reloadKey??0)+'-'+activeTab.url,url:activeTab.url}} onNavigationHandled={()=>{}} onError={onError} onBrowserState={setBrowserState} actionRef={browserActionRef}/>
+     ? <WebBrowser embedded fitViewport={!deviceMode&&zoom===100} navigation={{id:activeTab.id+'-'+(activeTab.reloadKey??0)+'-'+activeTab.url,url:activeTab.url}} onNavigationHandled={()=>{}} onError={onError} onBrowserState={setBrowserState} actionRef={browserActionRef}/>
      : <iframe key={activeTab.id+'-'+(activeTab.reloadKey??0)+'-'+activeTab.url} src={activeTab.url} title={activeTab.title} className="chat-browser-iframe" sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"/>}
     {askHorizon&&<div className="ask-horizon-overlay" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setPickedBox({x:Math.round(((e.clientX-r.left)/r.width)*100),y:Math.round(((e.clientY-r.top)/r.height)*100)});setAskHorizon(false);notify(`Pointed at (${Math.round(((e.clientX-r.left)/r.width)*100)}%, ${Math.round(((e.clientY-r.top)/r.height)*100)}%) on ${cleanDisplayUrl(currentUrl)}`);}}><span>Click any area on the page to point it out to Horizon</span></div>}
     {pickedBox&&<div className="ask-horizon-marker" style={{left:pickedBox.x+'%',top:pickedBox.y+'%'}}/>}
@@ -379,9 +405,9 @@ function ChatSidePanel({files,artifacts=[],onUpload,onClose,onError,navigation,o
  </aside>;
 }
 
-export function ActivityPanel({files:registeredFiles=[],artifacts=[],activities,conversation,onUpload,projectId,onClose,onError,navigation,artifactRequest,artifactSync,onActiveArtifactChange,onOpenArtifact,onOpenSettings}:{[key:string]:any;onOpenSettings?:(tab?:string)=>void}){
+export function ActivityPanel({files:registeredFiles=[],artifacts=[],activities,conversation,incognito,onUpload,projectId,onClose,onError,navigation,artifactRequest,artifactSync,fileRequest,onActiveArtifactChange,onOpenArtifact,onOpenSettings}:{[key:string]:any;onOpenSettings?:(tab?:string)=>void}){
  const fileMap=new Map<string,any>();
  for(const file of [...registeredFiles,...activities.flatMap((item:any)=>item.result?.files??[])])if(file.id&&!file.sourceFileId&&!file.artifactId)fileMap.set(file.id,file);
  const files=[...fileMap.values()];
- return <ChatSidePanel files={files} artifacts={artifacts} onUpload={onUpload} onClose={onClose} onError={onError} navigation={navigation} onOpenSettings={onOpenSettings} artifactRequest={artifactRequest} artifactSync={artifactSync} conversationId={conversation?.id} onActiveArtifactChange={onActiveArtifactChange} onOpenArtifact={onOpenArtifact}/>;
+ return <ChatSidePanel files={files} artifacts={artifacts} incognito={incognito??conversation?.incognito} onUpload={onUpload} onClose={onClose} onError={onError} navigation={navigation} onOpenSettings={onOpenSettings} artifactRequest={artifactRequest} artifactSync={artifactSync} fileRequest={fileRequest} conversationId={conversation?.id} projectId={conversation?.projectId??projectId} onActiveArtifactChange={onActiveArtifactChange} onOpenArtifact={onOpenArtifact}/>;
 }

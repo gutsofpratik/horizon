@@ -13,12 +13,16 @@ import './styles/workspace-controls.css';
 import './styles/settings-layout.css';
 import './styles/onboarding.css';
 import {ComputerIndicator} from './chat/ComputerIndicator';
-import {Notifications} from './app/Notifications';
+
 
 import '@fontsource/dm-sans/400.css';import '@fontsource/dm-sans/500.css';import '@fontsource/dm-sans/600.css';import '@fontsource/lora/400.css';import '@fontsource/lora/500.css';
 const controlOverlay=location.pathname.endsWith('/control-indicator');
 if(controlOverlay)document.documentElement.classList.add('computer-overlay-root');
-createRoot(document.getElementById('root')!).render(location.pathname==='/remote'?<RemoteSession/>:controlOverlay?<ComputerIndicator active nativeOverlay/>:<><AppContextMenu/><SessionGate><RuntimeReady><ProfileGate><App/></ProfileGate></RuntimeReady><Notifications/></SessionGate></>);
+createRoot(document.getElementById('root')!).render(location.pathname==='/remote'?<RemoteSession/>:controlOverlay?<ComputerIndicator active nativeOverlay/>:<><AppContextMenu/><SessionGate><RuntimeReady><ProfileGate><App/></ProfileGate></RuntimeReady></SessionGate></>);
 
 import './styles/ui-refinements.css';
 import './styles/library-refinements.css';
+import './styles/thinking-timeline.css';
+import './styles/conversation.css';
+import './styles/interactions.css';
+import './styles/horizon.css';

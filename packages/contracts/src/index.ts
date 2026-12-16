@@ -1,5 +1,6 @@
 export const contractVersion=1 as const;
 export const messagePageSize=50;
+export type QuestionAnswers=Record<string,string|string[]>;
 export type RuntimePhase='connecting'|'loading'|'processing_input'|'generating'|'executing_tools'|'awaiting_approval'|'awaiting_answer'|'stopping'|'completed'|'failed'|'interrupted';
 export interface BackendDescriptor {id:string;version:string;transport:'embedded'|'acp'|'direct-cli'|'remote';handshake:{models?:unknown;modes?:unknown;commands?:unknown;configuration?:unknown;authentication?:unknown;sessionCapabilities?:unknown};host:{edition:'web'|'desktop';availableTools:string[]};model?:{id:string;vision?:boolean;thinking?:boolean;contextTokens?:number};permissions:{tools:string[];planApproved:boolean};health:{status:'listed'|'installed'|'authenticated'|'ready'|'verified'|'unavailable';reason?:string}}
 export interface RuntimeEvent<T=unknown>{contractVersion:1;sessionId:string;turnId:string;sequence:number;phase:RuntimePhase;messageId?:string;toolCallId?:string;approvalId?:string;data:T}

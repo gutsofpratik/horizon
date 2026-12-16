@@ -4,10 +4,10 @@ import {workspaceMode} from '../workspaces/profiles';
 import {createPortal} from 'react-dom';
 import {useComposerPosition} from './menu-position';
 import {useState,useEffect} from 'react';
-import {Paperclip,BookOpen,Plug,Puzzle} from 'lucide-react';
+import {Paperclip,BookOpen,Bookmark,Plug,Puzzle} from 'lucide-react';
 import {api} from '../app/api';
 
-export function ComposerMenu({anchor,skills,settings,text='',closing=false,onSettings,onUpload,onInvoke,onSelectMode,onClose,onError,running=false}:any){
+export function ComposerMenu({anchor,skills,settings,text='',closing=false,onSettings,onUpload,onPromptLibrary,onInvoke,onSelectMode,onClose,onError,running=false}:any){
  const position=useComposerPosition(anchor,'main',360);
  const [connectors,setConnectors]=useState<any[]>([]);
  const [plugins,setPlugins]=useState<any[]>([]);
@@ -27,7 +27,8 @@ export function ComposerMenu({anchor,skills,settings,text='',closing=false,onSet
  return createPortal(<>
   <div style={{zIndex:69}} className="popover-dismiss" onClick={onClose}/>
   <div ref={position.menu} style={position.style} data-closing={closing?'true':'false'} className="attachment-menu composer-tools-menu" role="menu" aria-label="Files and tools" onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}}}>
-   <button role="menuitem" onClick={()=>{onUpload();onClose();}}><Paperclip size={16}/><span className="composer-menu-item-text"><strong>Add files</strong><small>Attach documents, images, or code</small></span></button>
+   <button role="menuitem" onClick={()=>{onUpload();onClose();}}><Paperclip size={16}/><span className="composer-menu-item-text"><strong>Add files</strong><small>Up to eight files per message</small></span></button>
+   {onPromptLibrary&&<button type="button" role="menuitem" onClick={()=>{onClose();onPromptLibrary();}}><Bookmark size={16}/><span className="composer-menu-item-text"><strong>Prompt library</strong><small>Find or save a reusable prompt</small></span></button>}
    <ComposerModes settings={settings} running={running} onSelect={(mode:string)=>{onSelectMode(mode);onClose();}}/>
    <ModelOptions settings={settings} onSettings={onSettings} running={running} onClose={onClose}/>
    {!isChat&&<>

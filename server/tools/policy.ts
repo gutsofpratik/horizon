@@ -1,4 +1,5 @@
 import {scopeAllows} from './task-routing.ts';
+import {requestsPastChats} from './request-intent.ts';
 import {planningLocked,isPlanReadTool} from '../agent/plan-approval.ts';
 import {isToolGroup,groupForLeaf} from './groups.ts';
 import type {Tool,ToolContext} from './registry.ts';
@@ -13,7 +14,7 @@ export function capabilityOf(tool:Tool):Capability|null{
  if(/^(document_|pdf_|spreadsheet_|slides_|chart_|image_)/.test(tool.name))return 'document-job';
  if(/^(memory_|chat_history_|plan_|skill_|skills_)/.test(tool.name)||['calculate','project_search'].includes(tool.name))return 'conversation';return null;
 }
-export function requiresComputerVision(name:string){return name.startsWith('computer_')&&!/^computer_(?:ocu_list_apps$|windows$|focus_window$|open_application$|clipboard_|window_|ui_)/.test(name);}
+export function requiresComputerVision(name:string){return name.startsWith('computer_')&&!/^computer_(?:ocu_(?:list_apps|get_app_state|click|secondary_action|scroll|set_value)$|windows$|focus_window$|open_application$|clipboard_|window_|ui_)/.test(name);}
 export function executionEnvironmentBlocker(ctx:ToolContext){
  if(ctx.app.runtime?.localWorkerEnabled===false)return {allowed:false,code:'NATIVE_RUNTIME_UNAVAILABLE',reason:'This operation has no native Windows implementation.'};
  if(ctx.executionEnvironmentId){
@@ -47,6 +48,10 @@ export function decideTool(tool:Tool,ctx:ToolContext,settings:any):{allowed:bool
  if(capability==='computer'&&requiresComputerVision(tool.name)&&ctx.vision===false)return {allowed:false,code:'VISION_REQUIRED',reason:ctx.visionUnavailableReason??'Computer use requires a model with screenshot vision support'};
  const taskMode=ctx.taskMode??settings.composerMode;
  if(!isToolGroup(tool.name)&&(taskMode==='browser'&&['web-search','web-fetch','computer','terminal'].includes(capability)||taskMode==='computer'&&['web-search','web-fetch','browser','terminal'].includes(capability)))return {allowed:false,code:'WORKFLOW_TOOL_REQUIRED',reason:'The user selected '+taskMode+' mode. Use the '+taskMode+' category for this interaction instead of '+capability+'. Discover its actions with toolkit if needed. If unavailable, explain the actual limitation; do not substitute another interaction channel.'};
+ if(tool.name.startsWith('chat_history_')&&ctx.taskRequest!==undefined&&
+  !ctx.taskSelection?.startsWith('chat_history_')&&!requestsPastChats(ctx.taskRequest)){
+  return {allowed:false,code:'PAST_CHAT_NOT_REQUESTED',reason:'Stay with the current task and its sources. Use past-chat retrieval when the user asks to consult another conversation.'};
+ }
  if(!scopeAllows(tool.name,ctx))return {allowed:false,code:'TASK_TOOL_OUT_OF_SCOPE',reason:'This tool is outside the current user task. Use the available task tools; ask the user before starting unrelated work.'};
  if(planningLocked(ctx,settings)&&!isToolGroup(tool.name)&&!isPlanReadTool(tool.name))return {allowed:false,code:'PLAN_APPROVAL_REQUIRED',reason:'Read-only planning is active. Inspect relevant information, ask questions with ask_user and propose a plan with plan_create. Only the user approval button unlocks execution; chat text, Full access or another tool cannot approve the plan.'};
  const desktop=ctx.app.ephemeral?.get('nativeBridge');

@@ -7,6 +7,8 @@ import type {AppContext} from '../app.ts';
 import {ToolError,type ToolContext} from '../tools/registry.ts';
 import {workspaceRoot,safePath,fileInContext,registerFile,projectKey} from '../tools/files.ts';
 import {officeDocumentOperations,type OfficeRuntime} from './office.ts';
+import {requestsImageOutput} from '../../packages/contracts/src/image-results.ts';
+import {activeMessages} from '../agent/context.ts';
 
 export const localDocumentOperations=new Set(['document_inspect','document_edit','document_create','document_extract','pdf_inspect','pdf_edit','spreadsheet_create','spreadsheet_inspect','spreadsheet_edit','spreadsheet_chart','slides_create','slides_inspect','slides_edit','chart_create','image_transform','image_metadata','image_open','document_ocr']);
 const fail=(code:string,message:string)=>new ToolError(code,message);
@@ -89,8 +91,18 @@ export class DocumentRuntime {
    const text=await this.command(this.python,['-I','-u',join(this.app.root,'runtime','worker','documents.py')],{cwd:root,timeout:120000,signal:ctx.signal,input:JSON.stringify({operation,args}),env:environment});
    let result:any;try{result=JSON.parse(text);}catch{throw fail('DOCUMENT_INVALID_RESULT','Document worker returned an invalid result; no completion is confirmed');}
    if(!result||typeof result!=='object'||Array.isArray(result)||!Array.isArray(result.files??[]))throw fail('DOCUMENT_INVALID_RESULT','Invalid document result shape');
-   const files=[];for(const file of (result.files??[]).slice(0,100)){const path=typeof file==='string'?file:file.path;if(typeof path!=='string')throw fail('DOCUMENT_INVALID_RESULT','Document output has no valid workspace path');files.push(await registerFile(this.app,await safePath(root,path),projectKey(ctx),file.mediaType??'application/octet-stream'));}
-   if(files.length>1){const primary=this.app.store.get('files',files[0].id)!;for(let i=1;i<files.length;i++){const preview=this.app.store.get('files',files[i].id)!;this.app.store.put('files',{...preview,sourceFileId:primary.id});files[i]={...files[i],sourceFileId:primary.id};}}
+   const files:Awaited<ReturnType<typeof registerFile>>[]=[];for(const file of (result.files??[]).slice(0,100)){const path=typeof file==='string'?file:file.path;if(typeof path!=='string')throw fail('DOCUMENT_INVALID_RESULT','Document output has no valid workspace path');files.push(await registerFile(this.app,await safePath(root,path),projectKey(ctx),file.mediaType??'application/octet-stream'));}
+   const conversation=ctx.app.store.get('conversations',ctx.conversationId)??ctx.app.ephemeral.get(ctx.conversationId);
+   const attached=source&&(source.origin==='upload'||conversation&&activeMessages(conversation).some(
+    message=>message.role==='user'&&message.attachments?.some((file:any)=>file.id===source.id)));
+   const previewSource=source&&(operation==='image_open'||
+    operation==='image_transform'&&attached&&ctx.taskRequest!==undefined&&!requestsImageOutput(ctx.taskRequest))?source.id:undefined;
+   if(previewSource)for(let i=0;i<files.length;i++){
+    const preview=ctx.app.store.get('files',files[i].id)!;
+    ctx.app.store.put('files',{...preview,sourceFileId:previewSource});
+    files[i]={...files[i],sourceFileId:previewSource};
+   }
+   else if(files.length>1){const primary=this.app.store.get('files',files[0].id)!;for(let i=1;i<files.length;i++){const preview=this.app.store.get('files',files[i].id)!;this.app.store.put('files',{...preview,sourceFileId:primary.id});files[i]={...files[i],sourceFileId:primary.id};}}
    return {...result,files,runtime:'local-python',docker_required:false};
   }finally{this.active--;}
  }

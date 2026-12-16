@@ -23,10 +23,28 @@ export class SpeechRuntime{
  constructor(private context:AppContext){this.environment=new EngineEnvironment(context.root,context);}
  async prepare(){if(this.environment.status==='ready')return this.environment.python;return this.environment.ensure('transformers','cpu');}
  private fail(error:Error){for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(error);}this.pending.clear();}
- async transcribe(entry:any,path:string,language?:string){
+ async transcribe(entry:any,path:string,language?:string,signal?:AbortSignal){
+  signal?.throwIfAborted();
   if(this.busy)throw new Error('A transcription is already running. Wait for it to finish.');if(this.closed)throw new Error('Voice service is shutting down.');this.busy=true;
-  try{await inspectSpeechModel(entry.path);await checkLoadingGuardrail(entry.path,modelDefaults(this.context.store.get('settings','main')?.modelDefaults??{}),{device:'cpu'});const python=await this.prepare();if(this.closed)throw new Error('Voice service is shutting down.');if(!this.child){const child=spawn(workerExecutable(python),['-u',join(this.context.root,'runtime/models/speech_worker.py')],{stdio:'pipe',windowsHide:true,detached:process.platform!=='win32',env:{...process.env,OPENCLAUDE_HOST_TOKEN:undefined,HF_HUB_OFFLINE:'1',HF_HUB_DISABLE_TELEMETRY:'1'}});this.child=child;registerOwnedProcess(this.context,child,'speech-worker',workerExecutable(python),process.platform!=='win32');child.stderr.on('data',chunk=>{this.stderr=(this.stderr+chunk.toString()).slice(-2000);});createInterface({input:child.stdout}).on('line',line=>{let result:any;try{result=JSON.parse(line);}catch{return;}const waiter=this.pending.get(result.id);if(!waiter)return;clearTimeout(waiter.timer);this.pending.delete(result.id);result.error?waiter.reject(new Error(result.error)):waiter.resolve(result.result);});child.on('error',error=>{if(this.child===child)this.fail(error);});child.on('exit',()=>{if(this.child===child){this.child=undefined;this.fail(new Error('Voice worker exited. '+this.stderr.slice(-600)));}});}
-   const child=this.child;return await new Promise<any>((resolveResult,reject)=>{const id=randomUUID();const timer=setTimeout(()=>{this.pending.delete(id);if(this.child===child)this.child=undefined;child.kill();reject(new Error('Transcription timed out. Try a shorter recording or a smaller voice model.'));},300000);this.pending.set(id,{resolve:resolveResult,reject,timer});child.stdin.write(JSON.stringify({id,args:{modelPath:entry.path,audioPath:path,language}})+'\n',error=>{if(error){clearTimeout(timer);this.pending.delete(id);reject(error);}});});
+  try{await inspectSpeechModel(entry.path);await checkLoadingGuardrail(entry.path,modelDefaults(this.context.store.get('settings','main')?.modelDefaults??{}),{device:'cpu'});const python=await this.prepare();signal?.throwIfAborted();if(this.closed)throw new Error('Voice service is shutting down.');if(!this.child){const child=spawn(workerExecutable(python),['-u',join(this.context.root,'runtime/models/speech_worker.py')],{stdio:'pipe',windowsHide:true,detached:process.platform!=='win32',env:{...process.env,OPENCLAUDE_HOST_TOKEN:undefined,HF_HUB_OFFLINE:'1',HF_HUB_DISABLE_TELEMETRY:'1'}});this.child=child;registerOwnedProcess(this.context,child,'speech-worker',workerExecutable(python),process.platform!=='win32');child.stderr.on('data',chunk=>{this.stderr=(this.stderr+chunk.toString()).slice(-2000);});createInterface({input:child.stdout}).on('line',line=>{let result:any;try{result=JSON.parse(line);}catch{return;}const waiter=this.pending.get(result.id);if(!waiter)return;clearTimeout(waiter.timer);this.pending.delete(result.id);result.error?waiter.reject(new Error(result.error)):waiter.resolve(result.result);});child.on('error',error=>{if(this.child===child)this.fail(error);});child.on('exit',()=>{if(this.child===child){this.child=undefined;this.fail(new Error('Voice worker exited. '+this.stderr.slice(-600)));}});}
+   const child=this.child;return await new Promise<any>((resolveResult,reject)=>{
+    const id=randomUUID();
+    const clean=()=>{clearTimeout(timer);this.pending.delete(id);signal?.removeEventListener('abort',cancel);};
+    const stop=(error:Error)=>{
+     clean();
+     if(this.child===child)this.child=undefined;
+     child.kill();
+     reject(error);
+    };
+    const cancel=()=>stop(new Error('Transcription cancelled.'));
+    const timer=setTimeout(()=>stop(new Error('Transcription timed out. Try a shorter recording or a smaller voice model.')),300000);
+    this.pending.set(id,{resolve:value=>{clean();resolveResult(value);},reject:error=>{clean();reject(error);},timer});
+    signal?.addEventListener('abort',cancel,{once:true});
+    if(signal?.aborted){cancel();return;}
+    child.stdin.write(JSON.stringify({id,args:{modelPath:entry.path,audioPath:path,language}})+'\n',error=>{
+     if(error){clean();reject(error);}
+    });
+   });
   }finally{this.busy=false;}
  }
  snapshot(){return {status:this.environment.status,error:this.environment.error||null,recordingSupported:true,busy:this.busy,device:'cpu',architectures:[...speechArchitectures]};}

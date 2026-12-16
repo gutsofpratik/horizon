@@ -8,10 +8,17 @@ export function saveMemory(store:Store,text:string,projectId:string|undefined,so
  return {memory:store.put('memories',{...existing,id:existing?.id??randomUUID(),text,projectId,sourceConversation,...(key?{key}:{})}),deduplicated:false,updated:!!existing};
 }
 
+export function projectMemoryOnly(store:Store,projectId?:string){
+ const project=projectId?store.get('projects',projectId):undefined;
+ return project?.memoryScope==='project'||project?.shared===true;
+}
+export function memoryVisible(store:Store,projectId:string|undefined,memory:{[key:string]:any}){
+ return projectMemoryOnly(store,projectId)?memory.projectId===projectId:!memory.projectId||memory.projectId===projectId;
+}
 export function memoryPage(store:Store,projectId:string|undefined,query='',offset=0,limit=20,anyWord=false){
  const words=query.match(/[\p{L}\p{N}_-]+/gu)?.slice(0,20)??[];
  const match=words.map(word=>'"'+word.replaceAll('"','""')+'"').join(anyWord?' OR ':' AND ');
- const scope="(json_extract(e.payload,'$.projectId') IS NULL OR json_extract(e.payload,'$.projectId')=?)";
+ const scope=projectMemoryOnly(store,projectId)?"json_extract(e.payload,'$.projectId')=?":"(json_extract(e.payload,'$.projectId') IS NULL OR json_extract(e.payload,'$.projectId')=?)";
  const from=match?'entities e JOIN entity_search s ON s.bucket=e.bucket AND s.id=e.id':'entities e';
  const where="e.bucket='memories' AND "+scope+(match?' AND entity_search MATCH ?':'');
  const args:any[]=[projectId??null,...(match?[match]:[])];

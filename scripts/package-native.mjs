@@ -14,6 +14,8 @@ const run=(command,args,options={})=>new Promise((ok,fail)=>{const child=spawn(c
 const cli=resolve('node_modules/@tauri-apps/cli/tauri.js'),npm=process.env.npm_execpath??join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js');
 await run(process.execPath,[cli,'icon',resolve('src-tauri/icons/source.svg'),'--output',resolve('src-tauri/icons')]);
 await run(process.execPath,[npm,'run','build:desktop']);await run(process.execPath,[npm,'run','build']);await run(process.execPath,[npm,'run','build:engine']);
+const harnessTarget=resolve('.local/harness-target');
+await run('cargo',['build','--locked','--release','--features','copilot','--manifest-path','harness/Cargo.toml','--target-dir',harnessTarget]);
 await mkdir('.local',{recursive:true});const stage=await mkdtemp(resolve('.local/native-payload-')),backend=join(stage,'backend');await mkdir(backend,{recursive:true});
 const privatePart=/^(?:\.local|\.git|\.rea|tests?|test-results|source-packs|__pycache__|\.env(?:\..*)?|Cookies|Login Data|Web Data|History)$/i;
 const filter=source=>{const parts=relative(root,source).split(/[\\/]/);return !parts.some(p=>privatePart.test(p))&&!/\.(?:gguf|safetensors|sqlite(?:-wal|-shm)?|pyc|pem|pfx|p12)$/i.test(source);};
@@ -24,6 +26,8 @@ if(platform==='win32')await Promise.all([
 ]);
 await mkdir(join(backend,'skills'),{recursive:true});for(const path of ['ecosystem','catalog.json','repository-catalog.json','official-plugin-catalog.json'])await cp(resolve('skills',path),join(backend,'skills',path),{recursive:true,filter});
 await mkdir(join(backend,'engine/licenses'),{recursive:true});const engineName='openclaude-engine'+(platform==='win32'?'.exe':'');await cp(resolve('.local/components/agent-backend',engineName),join(backend,'engine',engineName));
+const harnessName='horizon-harness'+(platform==='win32'?'.exe':'');
+await cp(join(harnessTarget,'release',harnessName),join(backend,'engine',harnessName));
 await cp(resolve('vendor/AionCore/LICENSE'),join(backend,'engine/licenses/AionCore.txt'));await cp(resolve('vendor/aionrs/LICENSE'),join(backend,'engine/licenses/aionrs.txt'));await cp(resolve('vendor/NOTICE'),join(backend,'engine/NOTICE'));await mkdir(join(backend,'vendor'),{recursive:true});await cp(resolve('vendor/upstream-lock.json'),join(backend,'vendor/upstream-lock.json'));
 await mkdir(join(backend,'node'),{recursive:true});await cp(process.execPath,join(backend,'node',platform==='win32'?'node.exe':'node'));
 const pkg=JSON.parse(await readFile('package.json','utf8'));delete pkg.workspaces;pkg.scripts={};await writeFile(join(backend,'package.json'),JSON.stringify(pkg,null,2));await cp('package-lock.json',join(backend,'package-lock.json'));

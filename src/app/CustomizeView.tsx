@@ -1,5 +1,4 @@
-import {useState,useEffect} from 'react';import {LayoutGrid,BookOpen} from 'lucide-react';
-import {OfficialPluginsView} from '../skills/OfficialPluginsView';import {ConnectorsView} from './ConnectorsView';import {SkillsView} from './LibraryViews';
-export function CustomizeView(props:any){const [tab,setTab]=useState(props.initialTab??'plugins');useEffect(()=>{setTab(props.initialTab??'plugins');},[props.initialTab]);
- return <div className="customize-shell"><div className="customize-tabs" role="tablist" aria-label="Customize workspace"><button role="tab" aria-selected={tab==='plugins'} onClick={()=>setTab('plugins')}><LayoutGrid size={15}/>Apps</button><button role="tab" aria-selected={tab==='skills'} onClick={()=>setTab('skills')}><BookOpen size={15}/>Skills</button><button role="tab" aria-selected={tab==='connectors'} onClick={()=>setTab('connectors')}>Connectors</button></div>{tab==='plugins'?<OfficialPluginsView {...props} onConnectors={()=>setTab('connectors')}/>:tab==='skills'?<SkillsView {...props}/>:<ConnectorsView onError={props.onError}/>}</div>;
+import {OfficialPluginsView} from '../skills/OfficialPluginsView';
+export function CustomizeView(props:any){
+ return <div className="customize-shell"><OfficialPluginsView {...props}/></div>;
 }

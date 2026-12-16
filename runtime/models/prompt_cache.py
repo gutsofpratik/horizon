@@ -24,17 +24,22 @@ class PromptCache:
         entry=self.entries.get(slot)
         if not scope or not entry or entry['scope']!=scope:return 0
         prefix=min(common_prefix(entry['tokens'],prompt),max(0,len(prompt)-1))
-        if self.state:
+        if self.state and prefix!=len(entry['tokens']):
             matches=[item['position'] for item in self.checkpoints.get(slot,[]) if item['scope']==scope and item['position']<=prefix]
             return max(matches,default=0)
         return prefix
-    def choose(self,free,prompt,scope):return max(free,key=lambda slot:self.reusable(slot,prompt,scope))
+    def choose(self,free,prompt,scope):return max(free,key=lambda slot:(self.reusable(slot,prompt,scope),slot not in self.entries))
     def begin(self,slot,prompt,scope):
         prefix=self.reusable(slot,prompt,scope)
         try:
             checkpoint=next((item for item in self.checkpoints.get(slot,[]) if item['position']==prefix and item['scope']==scope),None)
-            if prefix and self.state and not self.state.restore(slot,checkpoint['data']):prefix=0
-            if prefix and not self.ctx.kv_cache_seq_rm(slot,prefix,-1):prefix=0
+            # When the previous sequence is an exact prefix it is already live,
+            # including recurrent state. Only a branch or format change needs rewind.
+            entry=self.entries.get(slot)
+            keep_live=prefix and entry and prefix==len(entry['tokens'])
+            if prefix and not keep_live:
+                if self.state and (not checkpoint or not self.state.restore(slot,checkpoint['data'])):prefix=0
+                if prefix and not self.ctx.kv_cache_seq_rm(slot,prefix,-1):prefix=0
         except Exception:prefix=0
         self.entries.pop(slot,None)
         retained=[item for item in self.checkpoints.get(slot,[]) if item['scope']==scope and item['position']<=prefix]
@@ -50,13 +55,15 @@ class PromptCache:
         except Exception:return False
         if data is None:return False
         # Keep the earliest policy checkpoint if a larger snapshot cannot fit.
-        retained=existing[:2] if len(existing)>=3 else existing
+        # Always keep the policy when it fits. Rotate the middle snapshots so
+        # the most recent prompt and a nearby fallback can both be reused.
+        retained=existing[:1]+existing[-2:] if len(existing)>=4 else existing
         other_bytes=sum(len(item['data']) for other,items in self.checkpoints.items() if other!=slot for item in items)
         if len(data)+other_bytes+sum(len(item['data']) for item in retained)>self.byte_limit:return False
-        self.checkpoints[slot]=sorted(retained+[{'scope':scope,'position':len(tokens),'data':data}],key=lambda item:item['position'])[:3]
+        self.checkpoints[slot]=sorted(retained+[{'scope':scope,'position':len(tokens),'data':data}],key=lambda item:item['position'])
         return True
     def finish(self,slot,tokens,scope):
-        if not scope or self.state and slot not in self.checkpoints:
+        if not scope:
             self.discard(slot);return
         self.entries[slot]={'scope':scope,'tokens':list(tokens)}
     def discard(self,slot):

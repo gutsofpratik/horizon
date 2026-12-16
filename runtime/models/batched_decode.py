@@ -32,8 +32,8 @@ class BatchedDecoder:
         self.cache=PromptCache(self.ctx,RecurrentState(llama_cpp,self.ctx.ctx,state_budget) if recurrent else None,byte_limit=state_budget)
         self.thread=threading.Thread(target=self._run,daemon=True);self.thread.start()
 
-    def completion(self,prompt,max_tokens,temperature,grammar,stop,cancel,native_thinking=False,cache_scope=None,system_boundary=0,policy_boundary=0,**sampling):
-        out=queue.Queue();job=dict(prompt=prompt,max_tokens=max_tokens,temperature=temperature,grammar=grammar,stop=stop,cancel=cancel,out=out,sampling=sampling,native_thinking=native_thinking,cache_scope=cache_scope if isinstance(prompt,list) else None,system_boundary=system_boundary,policy_boundary=policy_boundary)
+    def completion(self,prompt,max_tokens,temperature,grammar,stop,cancel,native_thinking=False,cache_scope=None,system_boundary=0,policy_boundary=0,grammar_start=None,**sampling):
+        out=queue.Queue();job=dict(prompt=prompt,max_tokens=max_tokens,temperature=temperature,grammar=grammar,stop=stop,cancel=cancel,out=out,sampling=sampling,grammar_start=grammar_start or ('</think>' if native_thinking else None),cache_scope=cache_scope if isinstance(prompt,list) else None,system_boundary=system_boundary,policy_boundary=policy_boundary)
         with self.state_lock:
             rejected=self.closed
             if not rejected:self.pending.put(job)
@@ -73,8 +73,8 @@ class BatchedDecoder:
         return sampler
 
     def _start(self,job,slot):
-        sampler=self._sampler(job,None if job['native_thinking'] else job['grammar'])
-        job.update(slot=slot,sampler=sampler,prompt_offset=0,position=0,next_token=None,generated=0,text='',sent=0,decoder=codecs.getincrementaldecoder('utf-8')('replace'),prefill_started=time.monotonic(),prefill_reported=0,prefill_last_report=0)
+        sampler=self._sampler(job,None if job['grammar_start'] else job['grammar'])
+        job.update(slot=slot,sampler=sampler,prompt_offset=0,position=0,next_token=None,generated=0,text='',sent=0,decoder=codecs.getincrementaldecoder('utf-8')('replace'),prefill_started=time.monotonic(),prefill_reported=-1,prefill_last_report=0)
         self.active[slot]=job
         try:
             from prompt_cache import common_prefix
@@ -129,8 +129,8 @@ class BatchedDecoder:
         token=job['sampler'].sample(self.ctx,index);job['generated']+=1
         if llama_cpp.llama_vocab_is_eog(self.model._model.vocab,token):self._finish(job);return
         job['text']+=job['decoder'].decode(self.model.detokenize([token],special=True))
-        if job['native_thinking'] and '</think>' in job['text']:
-            job['native_thinking']=False
+        if job['grammar_start'] and job['grammar_start'] in job['text']:
+            job['grammar_start']=None
             if job['grammar']:
                 replacement=self._sampler(job,job['grammar'])
                 job['sampler'].close();job['sampler']=replacement
@@ -177,7 +177,10 @@ class BatchedDecoder:
                     if job.get('prefill_boundary') and job['prefill_boundary']==job['prompt_offset'] and not job['checkpoint_saved']:
                         job['checkpoint_saved']=True;self.cache.capture(job['slot'],job['evaluated'],job['cache_scope'])
                         if job['remaining_boundaries']:job['prefill_boundary']=job['remaining_boundaries'].pop(0);job['checkpoint_saved']=False
-                for job in list(self.active.values()):self._prefill_progress(job)
+                for job in list(self.active.values()):
+                    if self.cache.state and job['cache_scope'] and job['prompt_offset']==len(job['prompt']) and not job.get('prefill_completed'):
+                        self.cache.capture(job['slot'],job['evaluated'],job['cache_scope'])
+                    self._prefill_progress(job)
                 self.decode_calls+=1;self.max_batch_sequences=max(self.max_batch_sequences,len(set(row[2] for row in rows)))
                 for slot,index in sample.items():
                     job=self.active.get(slot)

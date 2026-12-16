@@ -1,5 +1,6 @@
 import {open,stat,readFile,type FileHandle} from 'node:fs/promises';import {join,dirname} from 'node:path';
-type Capabilities={capabilities:string[];capabilitiesKnown:boolean;reasoningMode?:string};
+import {extractTemplateEffortLevels,type EffortLevel} from '../providers/effort-levels.ts';
+type Capabilities={capabilities:string[];capabilitiesKnown:boolean;reasoningMode?:string;effortLevels?:EffortLevel[]};
 const cache=new Map<string,{signature:string;value:Promise<Capabilities>}>();
 class MetadataReader{
  position=0;private start=-1;private buffer=Buffer.alloc(0);constructor(private file:FileHandle,private size:number){}
@@ -31,6 +32,6 @@ export async function inspectModelCapabilities(entry:any):Promise<Capabilities>{
  let info;try{info=await stat(entry.path);}catch{return {capabilities:[],capabilitiesKnown:false};}
  const signature=entry.path+':'+info.size+':'+info.mtimeMs;const previous=cache.get(entry.path);if(previous?.signature===signature)return previous.value;
  const value=(async()=>{try{let template='';if(entry.path.toLowerCase().endsWith('.gguf')){const file=await open(entry.path,'r');try{template=await readGgufString(file,info.size,'tokenizer.chat_template');}finally{await file.close();}}else{const config=join(info.isDirectory()?entry.path:dirname(entry.path),'tokenizer_config.json');if((await stat(config)).size>8*1024*1024)throw Error('Tokenizer metadata limit');const json=JSON.parse(await readFile(config,'utf8'));template=typeof json.chat_template==='string'?json.chat_template:json.chat_template?.find((item:any)=>item.name==='default')?.template??'';}
- const thinking=/enable_thinking|<think>|reasoning_effort/.test(template);return {capabilities:[...(template.includes('tools')?['tools']:[]),...(thinking?['thinking']:[])],capabilitiesKnown:!!template,...(thinking?{reasoningMode:'native'}:{})};}catch{return {capabilities:[],capabilitiesKnown:false};}})();
+ const thinking=/enable_thinking|<think>|reasoning_effort/.test(template);const effortLevels=thinking?extractTemplateEffortLevels(template):undefined;return {capabilities:[...(template.includes('tools')?['tools']:[]),...(thinking?['thinking']:[])],capabilitiesKnown:!!template,...(thinking?{reasoningMode:'native'}:{}),...(effortLevels?{effortLevels}:{})};}catch{return {capabilities:[],capabilitiesKnown:false};}})();
  if(cache.size>=100)cache.delete(cache.keys().next().value!);cache.set(entry.path,{signature,value});return value;
 }

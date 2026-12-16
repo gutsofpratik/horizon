@@ -1,19 +1,19 @@
 import {createPortal} from 'react-dom';
 import {useState,useEffect} from 'react';
-import {ChevronDown,Search,Eye,Wrench,RefreshCw,Compass,Cloud,ArrowLeft,Monitor,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
+import {ChevronDown,Search,Eye,Wrench,Compass,Cloud,ArrowLeft,Monitor,CheckCircle2,AlertTriangle,Star,MoreVertical,Settings,FileText,Loader2,Plus} from 'lucide-react';
 import {api,shortModel} from '../app/api';
+import {modelDisplayName} from './model-names';
 import {ProviderLogo} from './ProviderLogo';
+import {modelEffortLevels,modelReasoningEffort} from './model-effort';
 
-const effortLevels=['none','low','medium','high'] as const;
-const effortLabels=['None','Mild','Medium','High'] as const;
-const effortHints=['Direct answer · fastest','Light reasoning budget','Balanced depth & speed','Maximum reasoning depth'] as const;
-function modelDisplayName(name:string){
- const value=shortModel(name);
- const label=(value.split(/\s+·\s+/).at(-1)??value).split(/[\\/]/).at(-1)??value;
- return label.replace(/\.(?:gguf|ggml|safetensors|bin|pth|pt)$/i,'')
-  .replace(/[-_. ](?:UD[-_. ]+)?(?:I?Q\d[A-Z0-9_]*|BF16|F16|F32|FP16|FP32|INT[48])(?:[-_. ]+(?:S|M|L|XL|XS|XXS|K|UD))*$/i,'')
-  .replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()||'Select model';
-}
+const EFFORT_META:Record<string,{label:string;hint:string}>={
+ none:{label:'None',hint:'Uses the model’s lowest thinking setting'},
+ minimal:{label:'Minimal',hint:'A brief reasoning pass'},
+ low:{label:'Low',hint:'For straightforward questions'},
+ medium:{label:'Medium',hint:'Balances depth and speed'},
+ high:{label:'High',hint:'For tasks with more steps'},
+ xhigh:{label:'Extra high',hint:'Deeper reasoning for complex tasks'},
+};
 const FAV_KEY='horizon.favoriteModels';
 function loadFavorites():any[]{try{const raw=localStorage.getItem(FAV_KEY);return raw?JSON.parse(raw):[];}catch{return[];}}
 function extractSizeLabel(name:string):string|null{const m=name.match(/(?:^|[-_ /])(\d+(?:\.\d+)?)\s*([bBmM])(?:[-_ /.]|$)/);return m?m[1]+m[2].toUpperCase():null;}
@@ -38,9 +38,20 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
  const [startingFile,setStartingFile]=useState('');
 
  const selected=models.find((item:any)=>item.id===model&&item.providerId===providerId);
- const supported=selected?.capabilities?.includes('thinking')||['native','summary'].includes(selected?.reasoningMode);
- const effortIndex=Math.max(0,effortLevels.indexOf(reasoningEffort??(thinking?'medium':'none')));
- const unknown=selected?.capabilitiesKnown===false;
+ const efforts=modelEffortLevels(selected);
+ const supported=efforts.length>0;
+ const activeEffort=modelReasoningEffort(efforts,reasoningEffort,thinking)??'none';
+ const requestedEffort=reasoningEffort??(thinking?'medium':'none');
+ const effortLabelFor=(level:string)=>{
+  if(efforts.length===2&&efforts[0]==='none'&&efforts[1]==='high')return level==='none'?'Off':'On';
+  return EFFORT_META[level]?.label??level;
+ };
+
+ useEffect(()=>{
+  if(!open||!onRefresh)return;
+  const timer=setInterval(()=>{void onRefresh();},10000);
+  return()=>clearInterval(timer);
+ },[open,onRefresh]);
 
  useEffect(()=>{try{localStorage.setItem(FAV_KEY,JSON.stringify(favorites));}catch{}},[favorites]);
 
@@ -107,7 +118,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
   setError('');
   try{
    const projector=sourceInfo.projectorFiles?.length===1?sourceInfo.projectorFiles[0].name:undefined;
-   const files=[file.name,...(projector?[projector]:[]),...(sourceInfo.resources??[])];
+   const files=[...(file.shards??[file.name]),...(projector?[projector]:[]),...(sourceInfo.resources??[])];
    await api('/model-library/download',{method:'POST',body:JSON.stringify({repo:sourceInfo.repo,revision:sourceInfo.revision,files,task:'chat',projector,configuration:{engine:'llama.cpp'}})});
    window.dispatchEvent(new CustomEvent('horizon-download-updated'));
    setSubView('list');
@@ -129,10 +140,11 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
   return Number(b.downloads??0)-Number(a.downloads??0);
  });
 
- const renderActionControls=(item:any,rowKey:string,isLocalOrCloud:boolean)=>{
+ const renderActionControls=(item:any,rowKey:string,isLocalOrCloud:boolean,compatNode?:any)=>{
   const fav=isFavorite(item.id);
   const menuOpen=menuFor===rowKey;
   return <div className="model-row-controls" onClick={e=>e.stopPropagation()}>
+   {compatNode}
    <button type="button" className={'icon-button model-fav-btn'+(fav?' favorited':'')} aria-label={fav?'Remove from favorites':'Add to favorites'} onClick={e=>toggleFavorite(item,e)}><Star size={14} fill={fav?'currentColor':'none'}/></button>
    <div className="model-dots-wrap">
     <button type="button" className="icon-button" aria-label="Model options" aria-expanded={menuOpen} onClick={()=>setMenuFor(menuOpen?null:rowKey)}><MoreVertical size={14}/></button>
@@ -158,13 +170,15 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
  };
 
  const renderDiscoverRow=(item:any)=>{
-  const fits=budget==null||item.estimatedWeightGiB==null||item.estimatedWeightGiB<=budget;
+  const known=budget!=null&&item.estimatedWeightGiB!=null;
+  const fits=known&&item.estimatedWeightGiB<=budget;
+  const compatNode=known?<span className={'model-compat-icon '+(fits?'compatible':'incompatible')} title={fits?'Estimated to fit your system':'Exceeds system budget'}>{fits?<CheckCircle2 size={14}/>:<AlertTriangle size={14}/>}</span>:null;
   return <div className="model-big-row" key={item.id} onClick={()=>void openQuants(item)}>
    <div className="model-big-info">
-    <div className="model-big-title"><span className="model-name-inline"><ProviderLogo name={item.name} publisher={item.publisher} modelId={item.id} basePublisher={item.basePublisher}/><strong>{modelDisplayName(item.name)}</strong></span><span className={'model-compat-icon '+(fits?'compatible':'incompatible')} title={fits?'Compatible with your system':'Exceeds system budget'}>{fits?<CheckCircle2 size={14}/>:<AlertTriangle size={14}/>}</span></div>
-    <small>{item.publisher}{item.estimatedWeightGiB!=null?' · ~'+item.estimatedWeightGiB.toFixed(1)+' GB':''}</small>
+    <div className="model-big-title"><span className="model-name-inline"><ProviderLogo name={item.name} publisher={item.publisher} modelId={item.id} basePublisher={item.basePublisher}/><strong>{modelDisplayName(item.name)}</strong></span></div>
+    <small>{item.publisher}{item.estimatedWeightGiB!=null?' · ~'+item.estimatedWeightGiB.toFixed(1)+' GiB':' · Unknown weight estimate'}</small>
    </div>
-   {renderActionControls(item,'discover:'+item.id,false)}
+   {renderActionControls(item,'discover:'+item.id,false,compatNode)}
   </div>;
  };
 
@@ -172,48 +186,59 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
  const recommendedQuant=(ggufVariants.find((f:any)=>f.size&&budget!=null&&f.size/1024**3<=budget&&/q4_k_m/i.test(f.name))??ggufVariants.find((f:any)=>f.size&&budget!=null&&f.size/1024**3<=budget&&/q4/i.test(f.name))??ggufVariants.find((f:any)=>f.size&&budget!=null&&f.size/1024**3<=budget)??ggufVariants[0])?.name;
 
  return <div className="model-picker">
-  <button className="model-trigger" aria-label="Select model" disabled={disabled} aria-expanded={open} onClick={event=>{
+  <button className="model-trigger" aria-label="Select model" title={selected?modelDisplayName(selected.name)+(supported?' · '+effortLabelFor(activeEffort):''):undefined} disabled={disabled} aria-expanded={open} onClick={event=>{
    const rect=event.currentTarget.getBoundingClientRect();
    const spaceBelow=window.innerHeight-rect.bottom-16;
    const spaceAbove=rect.top-16;
-   const above=spaceBelow<180&&spaceAbove>spaceBelow;
-   const width=Math.min(360,window.innerWidth-24);
-   setPosition({left:Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width)),...(above?{bottom:window.innerHeight-rect.top+8,maxHeight:Math.min(540,spaceAbove)}:{top:rect.bottom+8,maxHeight:Math.min(540,spaceBelow)}),width});
-   if(!open){setQuery('');setSubView('list');setMenuFor(null);void onRefresh?.();}
+   const above=spaceBelow<240&&spaceAbove>spaceBelow;
+   const avail=Math.max(240,above?spaceAbove:spaceBelow);
+   const width=Math.min(520,window.innerWidth-24);
+   const height=Math.min(520,avail);
+   setPosition({left:Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width)),...(above?{bottom:window.innerHeight-rect.top+8}:{top:rect.bottom+8}),width,height,maxHeight:avail});
+   if(!open){
+    setQuery('');setSubView('list');setMenuFor(null);
+    const preferred=selected?.providerId?selected.providerId==='builtin'?'device':'cloud':(!localModels.length&&cloudModels.length?'cloud':'device');
+    setTab(preferred);
+    void onRefresh?.();
+   }
    setOpen(!open);
   }}>
-   <span className="model-name-badge">{selected&&<ProviderLogo name={selected.name} publisher={selected.providerName} modelId={selected.id}/>}<span className="model-name">{selected?modelDisplayName(selected.name):'Select model'}</span>{supported&&<span className="model-mode-label">{effortLabels[effortIndex]}</span>}<ChevronDown size={14}/></span>
+   <span className="model-name-badge">{selected&&<ProviderLogo name={selected.name} publisher={selected.providerName} modelId={selected.id}/>}<span className="model-name">{selected?modelDisplayName(selected.name):'Choose model'}</span>{supported&&efforts.length>0&&<span className="model-mode-label">{effortLabelFor(activeEffort)}</span>}<ChevronDown size={14}/></span>
   </button>
 
   {open&&createPortal(<>
    <div className="popover-dismiss model-dismiss" onClick={()=>{setMenuFor(null);setOpen(false);}}/>
    <div className="model-menu model-menu-big" style={position} onClick={()=>setMenuFor(null)}>
-    <div className="popover-title">
+    {subView!=='list'&&<div className="popover-title">
      <div className="model-popover-title-left">
-      {subView!=='list'&&<button type="button" className="icon-button" aria-label="Back" onClick={()=>setSubView('list')}><ArrowLeft size={16}/></button>}
-      <span>{subView==='quants'?`${activeModel?.name??'Model'} · Quantizations`:subView==='card'?`${activeModel?.name??'Model'} · Model Card`:'Select model'}</span>
+      <button type="button" className="icon-button" aria-label="Back" onClick={()=>setSubView('list')}><ArrowLeft size={16}/></button>
+      <span>{subView==='quants'?`${activeModel?.name??'Model'} · Quantizations`:`${activeModel?.name??'Model'} · Model Card`}</span>
      </div>
-     <div className="model-popover-actions">
-      <button type="button" className="icon-button" aria-label="Refresh models" title="Refresh models" onClick={onRefresh}><RefreshCw size={14}/></button>
-     </div>
-    </div>
+    </div>}
 
     {subView==='list'&&<>
-     <div className="model-big-tabs" role="tablist">
-      <button type="button" role="tab" aria-label="On-device" title="On-device" aria-selected={tab==='device'} onClick={()=>setTab('device')}><Monitor size={16}/></button>
-      <button type="button" role="tab" aria-label="Discover" title="Discover" aria-selected={tab==='discover'} onClick={()=>setTab('discover')}><Compass size={16}/></button>
-      <button type="button" role="tab" aria-label="Favorites" title="Favorites" aria-selected={tab==='favorites'} onClick={()=>setTab('favorites')}><Star size={16}/></button>
-      <button type="button" role="tab" aria-label="Cloud" title="Cloud" aria-selected={tab==='cloud'} onClick={()=>setTab('cloud')}><Cloud size={16}/></button>
+     <div className="model-icon-strip" role="group" aria-label="Model categories">
+      {([
+       {id:'favorites',label:'Favorites',icon:Star},
+       {id:'device',label:'On-device',icon:Monitor},
+       {id:'discover',label:'Discover',icon:Compass},
+       {id:'cloud',label:'Cloud',icon:Cloud},
+      ] as const).map(item=>{
+       const Icon=item.icon;
+       const active=tab===item.id;
+       return <button key={item.id} type="button" className={'model-category-icon'+(active?' active':'')} aria-label={item.label} title={item.label} aria-pressed={active} onClick={()=>setTab(item.id)}><Icon size={16}/></button>;
+      })}
      </div>
 
-     <div className="model-search-row">
-      <label className="model-search"><Search size={15}/><input aria-label="Search models" placeholder={tab==='discover'?'Search downloadable models…':'Search models…'} value={query} onChange={event=>setQuery(event.target.value)} autoFocus/></label>
-      {tab==='cloud'&&<button type="button" className="icon-button model-search-cloud" aria-label="Add connection" title="Add connection" onClick={()=>{setOpen(false);onOpenSettings?.('models');}}><Cloud size={16}/></button>}
+     <div className="model-search">
+      <Search size={15}/>
+      <input aria-label="Search models" placeholder={tab==='discover'?'Search downloadable models…':'Search models…'} value={query} onChange={event=>setQuery(event.target.value)}/>
+      {tab==='cloud'&&<button type="button" className="icon-button model-search-cloud" aria-label="Add connection" title="Add connection" onClick={()=>{setOpen(false);onOpenSettings?.('models');}}><Cloud size={15}/></button>}
      </div>
 
      {error&&<p className="danger form-note">{error}</p>}
 
-     <div className="model-options model-big-list" role="listbox" aria-label="Models">
+     <div key={tab} className="model-options model-big-list" role="listbox" aria-label="Models">
       {tab==='device'&&<>
        {localModels.length>0?localModels.map(renderInstalledRow):<div className="model-empty-box"><p>No on-device models found.</p></div>}
       </>}
@@ -246,21 +271,32 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
       </>}
      </div>
 
-     {selected&&(tab==='device'||tab==='cloud')&&<div className="model-effort">
+     {selected&&supported&&efforts.length>0&&(tab==='device'||tab==='cloud'||tab==='favorites')&&<div className="model-effort">
       <div className="effort-header">
-       <span className="effort-title">Effort mode</span>
-       <span className={'effort-status-pill'+(supported&&effortIndex>0?' active':'')}>{supported?effortLabels[effortIndex]:unknown?'Not checked':'Unavailable'}</span>
+       <div className="effort-title-group">
+        <span className="effort-title">Thinking effort</span>
+        {EFFORT_META[activeEffort]?.hint&&<span className="effort-hint">{EFFORT_META[activeEffort].hint}</span>}
+       </div>
       </div>
-      <div className="effort-segmented" role="radiogroup" aria-label="Reasoning effort">
-       {effortLabels.map((label,index)=>{
-        const active=supported&&index===effortIndex;
-        return <button key={label} type="button" role="radio" aria-checked={active} aria-pressed={index===effortIndex} className={'effort-segment'+(active?' active':'')} disabled={!supported||disabled} onClick={()=>onEffort(effortLevels[index])}>
-         <span className="effort-bars" aria-hidden="true">{[0,1,2].map(bar=><i key={bar} className={index>bar?'filled':''}/>)}</span>
-         <span>{label}</span>
+      {requestedEffort!==activeEffort&&<small className="model-effort-description">This model applies {effortLabelFor(activeEffort)} when {effortLabelFor(requestedEffort)} is unavailable.</small>}
+      {!efforts.includes('none')&&requestedEffort===activeEffort&&<small className="model-effort-description">This model always uses some reasoning.</small>}
+      <div className={'effort-segmented'+(activeEffort==='none'?' is-off':'')} style={{gridTemplateColumns:`repeat(${efforts.length},minmax(0,1fr))`}} role="radiogroup" aria-label="Reasoning effort" onKeyDown={event=>{
+       if(disabled||efforts.length<2)return;
+       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+       event.preventDefault();
+       const idx=Math.max(0,efforts.indexOf(activeEffort));
+       const next=event.key==='Home'?0:event.key==='End'?efforts.length-1:(idx+(event.key==='ArrowRight'?1:efforts.length-1))%efforts.length;
+       event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[next]?.focus();
+       onEffort(efforts[next]);
+      }}>
+       <span className="effort-thumb" aria-hidden="true" style={{width:`calc((100% - 6px) / ${efforts.length})`,transform:`translateX(${Math.max(0,efforts.indexOf(activeEffort))*100}%)`}}/>
+       {efforts.map(level=>{
+        const active=level===activeEffort;
+        return <button key={level} type="button" role="radio" aria-checked={active} tabIndex={active?0:-1} className={'effort-segment'+(active?' active':'')+(active&&level==='none'?' off':'')} disabled={disabled} onClick={()=>onEffort(level)}>
+         <span>{effortLabelFor(level)}</span>
         </button>;
        })}
       </div>
-      <p className="effort-note">{supported?effortHints[effortIndex]:unknown?'Refresh models to check reasoning support.':'This model does not report a reasoning control.'}</p>
      </div>}
     </>}
 
@@ -275,7 +311,7 @@ export function ModelPicker({models,model,providerId,onChange,onRefresh,thinking
         return <button type="button" key={file.name} className={'model-quant-row'+(isRec?' recommended':'')} disabled={!!startingFile} onClick={()=>void startQuantDownload(file)}>
          <div className="model-quant-left">
           <strong>{extractQuantLabel(file.name)}</strong>
-          <small>{file.name}</small>
+          <small>{file.name}{file.shards?.length?' · '+file.shards.length+' shards':''}</small>
          </div>
          <div className="model-quant-right">
           {isRec&&<span className="model-best-badge">Recommended</span>}

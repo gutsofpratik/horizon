@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {anthropicAdaptiveThinking} from './effort-levels.ts';
 import type {GenerateRequest,Provider} from './adapter.ts';
 
 export const modelOption=z.object({
@@ -35,9 +36,9 @@ export function validateModelOptions(provider:Provider){
 export function hasExplicitThinkingControl(options?:ProviderModelOptions){
  return !!options&&options.thinkingControl!=='provider-default';
 }
-export function resolvedEffort(request:GenerateRequest):'none'|'low'|'medium'|'high'|undefined{
+export function resolvedEffort(request:GenerateRequest):'none'|'minimal'|'low'|'medium'|'high'|'xhigh'|undefined{
  if(request.reasoningEffort==='none'||request.thinking===false)return 'none';
- if(request.reasoningEffort==='low'||request.reasoningEffort==='medium'||request.reasoningEffort==='high')return request.reasoningEffort;
+ if(['minimal','low','medium','high','xhigh'].includes(String(request.reasoningEffort)))return request.reasoningEffort as any;
  return request.thinking?'medium':undefined;
 }
 function defaultReasoningOptions(request:GenerateRequest,provider:Pick<Provider,'id'|'type'|'azureApi'>):Record<string,any>{
@@ -49,17 +50,22 @@ function defaultReasoningOptions(request:GenerateRequest,provider:Pick<Provider,
   case 'openai':return {reasoning_effort:effort};
   case 'responses':return {reasoning:{effort}};
   case 'anthropic':{
+   const adaptive=anthropicAdaptiveThinking(request.model);
+   if(adaptive){
+    if(effort==='none'&&adaptive.supportsDisable)return {thinking:{type:'disabled'}};
+    const level=effort==='minimal'||effort==='none'?'low':effort==='xhigh'&&!adaptive.supportsXhigh?'max':effort;
+    return {thinking:{type:'adaptive',display:'summarized'},output_config:{effort:level}};
+   }
    if(effort==='none')return {};
-   if(/claude-(?:opus|sonnet)-4[-.]6/i.test(request.model))return {thinking:{type:'adaptive'},output_config:{effort}};
    const maxTokens=request.maxTokens??(/claude-(?:3[-.]7|4)/i.test(request.model)?16384:8192);
    if(maxTokens<=1024)return {};
-   const target=effort==='low'?1024:effort==='medium'?2048:8192;
+   const target=effort==='minimal'||effort==='low'?1024:effort==='medium'?2048:effort==='xhigh'?16384:8192;
    return {thinking:{type:'enabled',budget_tokens:Math.max(1024,Math.min(target,maxTokens-1))}};
   }
   case 'gemini':
   case 'vertex':
-   if(/gemini-3/i.test(request.model))return {thinkingConfig:{includeThoughts:effort!=='none',thinkingLevel:effort==='none'?'minimal':effort}};
-   return {thinkingConfig:effort==='none'?{thinkingBudget:0}:{includeThoughts:true,thinkingBudget:effort==='low'?2048:effort==='medium'?8192:24576}};
+   if(/gemini-3/i.test(request.model))return {thinkingConfig:{includeThoughts:effort!=='none',thinkingLevel:effort==='none'?'minimal':effort==='xhigh'?'high':effort}};
+   return {thinkingConfig:effort==='none'?{thinkingBudget:0}:{includeThoughts:true,thinkingBudget:effort==='minimal'?1024:effort==='low'?2048:effort==='medium'?8192:24576}};
   default:return {};
  }
 }
@@ -76,12 +82,12 @@ export function reasoningOptions(
  const fast=request.thinking===false||request.reasoningEffort==='none';
  const effort=fast?options.fastEffort:request.reasoningEffort&&request.reasoningEffort!=='none'?request.reasoningEffort:options.effort;
  switch(options.thinkingControl){
-  case 'anthropic-adaptive':return {thinking:fast&&options.supportsDisable?{type:'disabled'}:{type:'adaptive'},...(!(fast&&options.supportsDisable)?{output_config:{effort}}:{})};
+  case 'anthropic-adaptive':return {thinking:fast&&options.supportsDisable?{type:'disabled'}:{type:'adaptive',...(options.includeSummary?{display:'summarized'}:{})},...(!(fast&&options.supportsDisable)?{output_config:{effort}}:{})};
   case 'anthropic-budget':{
    if(fast&&options.supportsDisable)return {thinking:{type:'disabled'}};
    const budget=options.budgetTokens??2048;
    if(request.maxTokens!==undefined&&request.maxTokens<=budget)throw new Error('This model’s configured thinking budget must be smaller than the response allowance. Lower its thinking budget or increase the allowance. The total context setting was not changed.');
-   return {thinking:{type:'enabled',budget_tokens:budget}};
+   return {thinking:{type:'enabled',budget_tokens:budget,...(options.includeSummary?{display:'summarized'}:{})}};
   }
   case 'gemini-budget':return {thinkingConfig:{includeThoughts:options.includeSummary,thinkingBudget:fast&&options.supportsDisable?0:options.budgetTokens??-1}};
   case 'gemini-level':return {thinkingConfig:{includeThoughts:options.includeSummary,thinkingLevel:effort}};

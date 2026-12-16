@@ -31,7 +31,7 @@ export function registerWindowsStartup(app:FastifyInstance,context:AppContext){
   const services=[
    ['OfficeCLI',()=>office.prepare()],
    ['PDF runtime',()=>documents.prepare()],
-   ['GenOffice',()=>genoffice.prepare()],
+   ['GenOffice',()=>genoffice.prepare(stopping.signal)],
    ['Open Computer Use',()=>warmWindowsComputerUse(context,stopping.signal)],
    ...(obscura?[['Obscura',()=>obscura.prepare()] as const]:[]),
    ...(usesManagedSearch(settings??{})?[['SearXNG',()=>searxng.start()] as const]:[]),

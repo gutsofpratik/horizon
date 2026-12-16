@@ -35,7 +35,7 @@ async function inputFile(ctx:ToolContext,id:string){
 export function registerGenOfficeTools(registry:ToolRegistry,app:AppContext){
  const windows=app.runtime?.localWorkerEnabled===false?new WindowsGenOffice(app):undefined;
  if(windows)app.ephemeral.set('windowsGenOffice',windows);
- const available=()=>windows||app.runtime?.officeReady?null:app.runtime?.officeError??'GenOffice requires the updated Linux x64 worker';
+ const available=()=>windows?windows.availability():app.runtime?.officeReady?null:app.runtime?.officeError??'GenOffice requires the updated Linux x64 worker';
  function add(name:string,description:string,input:z.ZodType){
   registry.register({
    name:name.replace('_','_genoffice_'),description,input,capability:'document-job',requires:windows?'Native GenOffice pack for Windows':'GenOffice in Docker (Linux x64)',available,
@@ -74,7 +74,7 @@ export function registerGenOfficeTools(registry:ToolRegistry,app:AppContext){
  }).strict());
  add('document_merge','Fill template placeholders in a DOCX, XLSX, or PPTX from JSON data and save an output copy.',file.extend({data:json,strict:z.boolean().optional(),...output}).strict());
  add('document_render','Render one page of a supported GenOffice document into a downloadable PNG. Page numbers are one-based. Use element to crop a PowerPoint element.',file.extend({
-  page:page.default(1),scale:z.number().min(0.5).max(3).optional(),element:z.string().max(100).optional(),pad:z.number().int().min(0).max(200).optional(),asset_file_ids:assets,
+  page:page.default(1),scale:z.number().min(0.5).max(3).optional(),element:z.string().max(100).optional(),pad:z.number().int().min(0).max(200).optional(),asset_file_ids:assets,preview_only:z.boolean().optional(),
  }).strict());
  add('document_guide','Get the GenOffice operation catalog index or an exact operation or group schema for Word, spreadsheets, and slides. Slide topics design and spec give the deck format.',z.object({
   domain:z.enum(['docs','sheets','slides']),topic:z.string().regex(/^[\w-]+$/).max(100).optional(),

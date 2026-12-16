@@ -126,7 +126,7 @@ def generate(args,id):
         from llama_cpp.llama_chat_format import Jinja2ChatFormatter
         model=state['model'];messages=clean_unicode([dict(message) for message in args['messages']]);grammar=None
         protocol='envelope' if args.get('toolProtocol')=='envelope' else state.get('toolProtocol','envelope')
-        messages=prepare_messages(messages,tools,args.get('cacheScope') if config.get('promptCache',True) else None,workspace_history,args.get('toolChoice')=='required',protocol)
+        messages=prepare_messages(messages,tools,args.get('cacheScope') if config.get('promptCache',True) else None,workspace_history,args.get('toolChoice')=='required',protocol,record=not args.get('measure'))
         imported_system=state.get('importedSystem')
         if imported_system:
             if messages and messages[0]['role']=='system':messages[0]['content']+='\n\nImported model default instructions:\n'+imported_system
@@ -163,14 +163,15 @@ def generate(args,id):
         def special_token_text(token):
             return model.detokenize([token],special=True).decode('utf-8',errors='replace') if token>=0 else ''
         formatter=Jinja2ChatFormatter(template=template,eos_token=special_token_text(model.token_eos()),bos_token=special_token_text(model.token_bos()))
-        # Native reasoning runs before the constrained answer/tool envelope.
-        # The decoder activates the JSON grammar only after </think>.
-        if inkling:
+        if 'reasoning_effort' in template:
             from functools import partial
             effort=args.get('reasoningEffort')
-            if not args.get('thinking'):effort='none'
-            elif effort not in ('low','medium','high'):effort='medium'
-            formatter=partial(formatter,reasoning_effort=effort)
+            if args.get('thinking') is False:
+                effort='none'
+            elif effort not in ('none','minimal','low','medium','high','xhigh'):
+                effort='medium' if args.get('thinking') else None
+            if effort is not None:
+                formatter=partial(formatter,reasoning_effort=effort)
         formatted=format_model_prompt(formatter,messages,tools,protocol,native_thinking)
         prompt=projector.prepare(clean_unicode(formatted.prompt),images,config['contextTokens']) if images else model.tokenize(clean_unicode(formatted.prompt).encode('utf-8'),add_bos=not formatted.added_special,special=True)
         if args.get('measure'):
@@ -196,10 +197,11 @@ def generate(args,id):
         stop=llama_cpp.StoppingCriteriaList([lambda *_:cancelled[id].is_set()])
         sampling={target:config[key] for key,target in [('topP','top_p'),('topK','top_k'),('repeatPenalty','repeat_penalty'),('seed','seed')] if key in config}
         stops=list(dict.fromkeys((formatted.stop or [])+config.get('stop',[])))
-        emit(id,event='chunk',data={'openclaude_phase':'prefill'})
-        response=state['decoder'].completion(prompt=prompt,max_tokens=max_output,temperature=config['temperature'],grammar=grammar,stop=stops,cancel=cancelled[id],native_thinking=native_thinking,cache_scope=args.get('cacheScope') if config.get('promptCache',True) else None,system_boundary=system_boundary,policy_boundary=policy_boundary,**sampling)
-        from json_text_stream import JsonTextStream
         from reasoning_stream import InklingStream,ReasoningStream
+        # Inkling opens a new text channel after reasoning. Only constrain that channel.
+        grammar_start=InklingStream.answer_marker if inkling and grammar else None
+        response=state['decoder'].completion(prompt=prompt,max_tokens=max_output,temperature=config['temperature'],grammar=grammar,stop=stops,cancel=cancelled[id],native_thinking=native_thinking,cache_scope=args.get('cacheScope') if config.get('promptCache',True) else None,system_boundary=system_boundary,policy_boundary=policy_boundary,grammar_start=grammar_start,**sampling)
+        from json_text_stream import JsonTextStream
         reasoning=InklingStream() if inkling else ReasoningStream(native_thinking)
         visible=JsonTextStream();native_stream=NativeToolStream();finish='stop';output='';generation_started=time.monotonic();last_progress=generation_started;started_decoding=False;metrics={}
         for chunk in response:

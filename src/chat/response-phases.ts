@@ -1,15 +1,35 @@
-export function responsePhases(message:any,activities:any[]=[]){
- const phases:any[]=[];
+type ResponsePhase={
+ renderKey:string;
+ content:string;
+ preamble:boolean;
+ workRounds:any[];
+ toolMessageIds:string[];
+ questionBoundary?:boolean;
+};
+
+export function responsePhases(message:any,activities:any[]=[],questionMessageId?:string):ResponsePhase[]{
+ const phases:ResponsePhase[]=[];
  for(const round of message.rounds??[message]){
-  const afterDelivery=!!round.content?.trim()&&((round.tool_calls?.length??0)>0||activities.some(item=>item.messageId===round.id&&(!item.runId||item.runId===round.runId)));
-  const parts=afterDelivery?[{...round,status:'completed',toolMessageIds:[],renderKey:round.id},{...round,content:'',reasoning:'',toolMessageIds:[round.id],renderKey:round.id+'-tools'}]:[{...round,toolMessageIds:[round.id],renderKey:round.id}];
+  const actions=activities.filter(item=>item.messageId===round.id);
+  const questionBoundary=round.id===questionMessageId||actions.some(item=>item.name==='ask_user');
+  const hasTools=questionBoundary||round.tool_calls?.length||actions.length;
+  const preamble=Boolean(round.content?.trim()&&hasTools);
+  const work={renderKey:round.id,content:round.content??'',preamble:false,workRounds:[round],toolMessageIds:[round.id],questionBoundary};
+  // Keep assistant updates between work blocks in the order they appeared.
+  const parts=preamble
+   ?[{renderKey:round.id,content:round.content,preamble:true,workRounds:[],toolMessageIds:[]},
+     {...work,renderKey:round.id+'-tools',content:''}]
+   :[work];
   for(const part of parts){
-  const previous=phases.at(-1);
-  if(previous&&!previous.content){phases[phases.length-1]={...part,renderKey:previous.renderKey,messageIds:[...new Set([...previous.messageIds,round.id])],toolMessageIds:[...new Set([...previous.toolMessageIds,...part.toolMessageIds])],content:[previous.content,part.content].filter(Boolean).join('\n\n'),reasoning:[previous.reasoning,part.reasoning].filter(Boolean).join('\n\n')};}
-  else phases.push({...part,messageIds:[round.id]});
+   const pending=phases.at(-1);
+   if(pending&&!pending.content&&!pending.questionBoundary){
+    pending.content=part.content;
+    pending.preamble=part.preamble;
+    pending.questionBoundary='questionBoundary' in part&&part.questionBoundary;
+    pending.workRounds.push(...part.workRounds);
+    pending.toolMessageIds.push(...part.toolMessageIds);
+   }else phases.push(part);
   }
  }
- for(const phase of phases)if(phase.status==='generating')phase.status='completed';
- if(phases.length&&message.status==='generating')phases[phases.length-1].status='generating';
  return phases;
 }

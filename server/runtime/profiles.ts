@@ -3,15 +3,15 @@ import {existsSync,mkdirSync,readFileSync,renameSync,unlinkSync,writeFileSync} f
 import {dirname,join,resolve} from 'node:path';
 
 const AVATARS=new Set(['letter','spark','planet','leaf','bolt','flower','moon','sun','orbit']);
-type ProfileRecord={id:string;name:string;loginId:string;avatar:string;avatarImage?:string;passwordRequired?:boolean;salt:string;passwordHash:string;legacyData:boolean;createdAt:string};
+type ProfileRecord={id:string;name:string;loginId:string;avatar:string;avatarImage?:string;passwordRequired?:boolean;lockAfterMinutes?:number|null;salt:string;passwordHash:string;legacyData:boolean;createdAt:string};
 type RegistryFile={version:1;activeProfileId:string|null;profiles:ProfileRecord[];pendingUnlock?:{profileId:string;tokenHash:string;expiresAt:number}};
-const publicProfile=({id,name,loginId,avatar,avatarImage,passwordRequired}:ProfileRecord)=>({id,name,loginId,avatar,...(avatarImage?{avatarImage}:{}),passwordRequired:passwordRequired!==false});
+const publicProfile=({id,name,loginId,avatar,avatarImage,passwordRequired,lockAfterMinutes}:ProfileRecord)=>({id,name,loginId,avatar,...(avatarImage?{avatarImage}:{}),passwordRequired:passwordRequired!==false,lockAfterMinutes:lockAfterMinutes??null});
 export function validProfileImage(value:unknown):value is string{if(typeof value!=='string'||value.length>256000)return false;const match=value.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);if(!match)return false;const bytes=Buffer.from(match[1],'base64');return bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.toString('ascii',12,16)==='IHDR'&&bytes.readUInt32BE(16)>0&&bytes.readUInt32BE(16)<=256&&bytes.readUInt32BE(20)>0&&bytes.readUInt32BE(20)<=256;}
 
 
 /** Local desktop profile accounts. Secrets stay in the registry; user data lives in one DB directory per profile. */
 export class ProfileRegistry{
- private sessions=new Map<string,string>();
+ private sessions=new Map<string,{profileId:string;lastActivity:number}>();
  private failures=new Map<string,{count:number;blockedUntil:number}>();
  private file:RegistryFile;private openedProfileId:string|null=null;
  constructor(readonly registryFile:string,readonly profilesRoot:string,readonly legacyDataDirectory:string){
@@ -50,7 +50,7 @@ export class ProfileRegistry{
   if(first){this.file.activeProfileId=profile.id;this.openedProfileId=profile.id;}
   if(!first)mkdirSync(this.dataDirectory(profile.id),{recursive:true});
   this.persist();
-  if(first&&sessionToken)this.sessions.set(sessionToken,profile.id);
+  if(first&&sessionToken)this.sessions.set(sessionToken,{profileId:profile.id,lastActivity:Date.now()});
   return {profile:publicProfile(profile),restartRequired:false,authenticated:first,sessionToken:first?sessionToken:undefined};
  }
  authenticate(loginId:string,password:string){
@@ -68,7 +68,7 @@ export class ProfileRegistry{
   const profile=this.authenticate(loginId,password);
   if(!profile)return {authenticated:false};
   if(profile.id!==this.file.activeProfileId||profile.id!==this.openedProfileId)return {authenticated:false,selectRequired:true,profile:publicProfile(profile)};
-  const token=randomBytes(32).toString('hex');this.sessions.set(token,profile.id);
+  const token=randomBytes(32).toString('hex');this.sessions.set(token,{profileId:profile.id,lastActivity:Date.now()});
   return {authenticated:true,token,profile:publicProfile(profile)};
  }
  select(loginId:string,password:string,sessionToken?:string){
@@ -82,7 +82,35 @@ export class ProfileRegistry{
   const active=this.activeProfile();const authenticated=this.authenticateSession(token);
   return {initialized:this.file.profiles.length>0,authenticated,profile:authenticated&&active?publicProfile(active):null,activeProfile:active?publicProfile(active):null,profiles:this.file.profiles.map(publicProfile)};
  }
- authenticateSession(token?:string){if(!token||this.openedProfileId!==this.file.activeProfileId)return false;if(this.sessions.get(token)===this.file.activeProfileId)return true;const pending=this.file.pendingUnlock;if(!pending)return false;if(!Number.isFinite(pending.expiresAt)||pending.expiresAt<Date.now()){delete this.file.pendingUnlock;this.persist();return false;}if(pending.profileId!==this.file.activeProfileId||typeof pending.tokenHash!=='string'||!/^[a-f0-9]{64}$/.test(pending.tokenHash))return false;const actual=createHash('sha256').update(token).digest();if(!timingSafeEqual(actual,Buffer.from(pending.tokenHash,'hex')))return false;delete this.file.pendingUnlock;this.persist();this.sessions.set(token,this.file.activeProfileId!);return true;}
+ authenticateSession(token?:string){if(!token||this.openedProfileId!==this.file.activeProfileId)return false;const session=this.sessions.get(token);if(session?.profileId===this.file.activeProfileId){const profile=this.activeProfile();const minutes=profile?.passwordRequired===false?0:profile?.lockAfterMinutes??0;if(minutes>0&&Date.now()-session.lastActivity>=minutes*60000){this.sessions.delete(token);return false;}return true;}const pending=this.file.pendingUnlock;if(!pending)return false;if(!Number.isFinite(pending.expiresAt)||pending.expiresAt<Date.now()){delete this.file.pendingUnlock;this.persist();return false;}if(pending.profileId!==this.file.activeProfileId||typeof pending.tokenHash!=='string'||!/^[a-f0-9]{64}$/.test(pending.tokenHash))return false;const actual=createHash('sha256').update(token).digest();if(!timingSafeEqual(actual,Buffer.from(pending.tokenHash,'hex')))return false;delete this.file.pendingUnlock;this.persist();this.sessions.set(token,{profileId:this.file.activeProfileId!,lastActivity:Date.now()});return true;}
+ touch(token?:string){
+  if(!token||!this.authenticateSession(token))return false;
+  const session=this.sessions.get(token);
+  if(session)session.lastActivity=Date.now();
+  return true;
+ }
+ edit(token:string|undefined,input:{name:string;avatarImage?:string|null;currentPassword?:string;newPassword?:string;lockAfterMinutes?:number|null}){
+  if(!token||!this.authenticateSession(token))throw new Error('Authenticate before editing this profile.');
+  const current=this.activeProfile()!;
+  const name=input.name.trim();
+  if(!name||name.length>80)throw new Error('Enter a profile name between 1 and 80 characters.');
+  if(input.avatarImage!=null&&!validProfileImage(input.avatarImage))throw new Error('Choose a valid PNG profile photo.');
+  const changePassword=input.newPassword!==undefined;
+  if(changePassword&&(!this.authenticate(current.loginId,input.currentPassword??'')||input.newPassword!.length<8||input.newPassword!.length>1024))throw new Error('Check the current password and choose a new password of at least eight characters.');
+  const lockAfterMinutes=input.lockAfterMinutes===undefined?current.lockAfterMinutes:input.lockAfterMinutes;
+  if(lockAfterMinutes!=null&&(![1,5,10,15,30,60].includes(lockAfterMinutes)||!changePassword&&current.passwordRequired===false))throw new Error('Choose a supported inactivity period for a password-protected profile.');
+  const salt=changePassword?randomBytes(16).toString('hex'):current.salt;
+  const revised={...current,name,lockAfterMinutes,salt,passwordRequired:changePassword||current.passwordRequired!==false,
+   passwordHash:changePassword?this.password(input.newPassword!,salt):current.passwordHash};
+  if(input.avatarImage!==undefined)revised.avatarImage=input.avatarImage??undefined;
+  const previous=this.file;
+  this.file={...previous,profiles:previous.profiles.map(item=>item.id===current.id?revised:item)};
+  if(changePassword)delete this.file.pendingUnlock;
+  try{this.persist();}catch(error){this.file=previous;throw error;}
+  if(changePassword)for(const [sessionId,session] of this.sessions)if(session.profileId===current.id&&sessionId!==token)this.sessions.delete(sessionId);
+  this.sessions.set(token,{profileId:current.id,lastActivity:Date.now()});
+  return publicProfile(revised);
+ }
  logout(token?:string){if(token)this.sessions.delete(token);}
  activeProfile(){return this.file.profiles.find(profile=>profile.id===this.file.activeProfileId)??null;}
  dataDirectory(profileId:string){

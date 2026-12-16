@@ -15,7 +15,10 @@ export function Onboarding({models,onSettings,onChoose,onError,onRefresh,onIdent
  const options=[...models.filter((model:any)=>model.providerId!=='builtin'),...localModels.map(model=>({...model,providerId:'builtin'}))];
  const run=async(action:()=>Promise<void>)=>{setBusy(true);setError('');try{await action();}catch(error){setError((error as Error).message);}finally{setBusy(false);}};
  const importMemories=async(skip=false)=>{const result=await api('/onboarding/memories',{method:'POST',body:JSON.stringify({text:skip?'':memories})});setNotice(result.saved?result.saved+' memories saved.':'');setStep(3);};
- const finish=async(skipped=false)=>{const model=options.find((model:any)=>model.providerId+'|'+model.id===selected);if(!skipped&&!model)throw new Error('Choose a model, or select Set up later.');await api('/onboarding/complete',{method:'POST',body:JSON.stringify({skipped,providerId:model?.providerId,model:model?.id})});if(model&&!skipped)onChoose(model);await onRefresh?.();setState({...state,completed:true});};
+ const finish=async(skipped=false)=>{const model=options.find((model:any)=>model.providerId+'|'+model.id===selected);if(!skipped&&!model)throw new Error('Choose a model, or select Set up later.');const completed=await api('/onboarding/complete',{method:'POST',body:JSON.stringify({skipped,providerId:model?.providerId,model:model?.id})});
+ if(completed.providerId&&completed.model)onChoose({providerId:completed.providerId,id:completed.model});
+ setState(completed);
+ await onRefresh?.();};
  const handleStep3Back=()=>{if(modelView==='downloading')setModelView('library');else if(modelView==='search')setModelView('library');else if(modelView==='library'&&libraryConfirmed){setEditingSystem(false);setLibraryConfirmed(false);}else if(modelView!=='menu'){setEditingSystem(false);setLibraryConfirmed(false);setModelView('menu');}else setStep(2);};
  const step3Heading=modelView==='downloading'
   ? <><h1>Downloading model.</h1><p>You can pause, resume, or stop the download at any time.</p></>

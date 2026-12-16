@@ -1,10 +1,19 @@
 class ReasoningStream:
     """Separate native thought delimiters from answer/JSON, including split tokens."""
-    def __init__(self,active=False):self.active=active;self.buffer=''
+    def __init__(self,active=False):
+        self.active=active
+        self.buffer=''
+        self.at_start=active
     def feed(self,text,final=False):
         self.buffer+=text;reasoning='';answer=''
         if self.active:
-            if self.buffer.startswith('<think>'):self.buffer=self.buffer[7:]
+            if self.at_start:
+                opening='<think>'
+                if not final and len(self.buffer)<len(opening) and opening.startswith(self.buffer):
+                    return {'reasoning':'','content':''}
+                if self.buffer.startswith(opening):
+                    self.buffer=self.buffer[len(opening):]
+                self.at_start=False
             marker='</think>';index=self.buffer.find(marker)
             if index>=0:reasoning=self.buffer[:index];self.buffer=self.buffer[index+len(marker):];self.active=False
             else:
@@ -19,10 +28,11 @@ class ReasoningStream:
 
 class InklingStream:
     """Route Inkling 2's streamed thinking and final-answer channels."""
+    answer_marker='<|content_text|>'
     markers={
         '<|message_model|>':None,
         '<|content_thinking|>':True,
-        '<|content_text|>':False,
+        answer_marker:False,
         '<|end_message|>':False,
         '<|content_model_end_sampling|>':False,
     }

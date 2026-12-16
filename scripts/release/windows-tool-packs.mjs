@@ -85,7 +85,7 @@ export async function bundleWindowsGenOffice({root,backend,arch,run,npm}){
  const code=await readFile(renderer,'utf8');
  const renderArgs='    ...launch.args,';
  if(!code.includes(renderArgs))throw new Error('GenOffice renderer launch contract changed');
- await writeFile(renderer,code.replace(renderArgs,renderArgs+`\n    '--disable-quic',\n    '--proxy-server=http://127.0.0.1:1',\n    '--proxy-bypass-list=<-loopback>',\n    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',`));
+ await writeFile(renderer,code.replace(renderArgs,renderArgs+`\n    ...(env.GENOFFICE_USER_DATA ? ['--user-data-dir='+env.GENOFFICE_USER_DATA] : []),\n    '--disable-gpu',\n    '--disable-quic',\n    '--proxy-server=http://127.0.0.1:1',\n    '--proxy-bypass-list=<-loopback>',\n    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',`));
  await run(process.execPath,[npm,'ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:source});
  await run(process.execPath,['build-worker.mjs'],{cwd:source});
  await cp(join(source,'packages','cli','dist','worker-api.cjs'),join(cli,'worker-api.cjs'));

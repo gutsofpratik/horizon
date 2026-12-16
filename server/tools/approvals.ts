@@ -1,3 +1,5 @@
+import {z} from 'zod';
+import type {FastifyInstance} from 'fastify';
 import {lifecycle} from '../runtime/hooks.ts';
 import {randomUUID} from 'node:crypto';import type {ToolContext} from './registry.ts';import type {AppContext} from '../app.ts';
 export type ApprovalMode='ask'|'auto'|'full';
@@ -20,15 +22,33 @@ export function needsApproval(name:string,mode:ApprovalMode,args:any={}){
  return true;
 }
 function publicArgs(value:any,depth=0):any {if(depth>5)return '[nested]';if(typeof value==='string')return value.slice(0,2000);if(Array.isArray(value))return value.slice(0,20).map(item=>publicArgs(item,depth+1));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,/password|secret|token|api.?key|authorization/i.test(key)?'[redacted]':publicArgs(item,depth+1)]));return value;}
+export function registerApprovalHistory(app:FastifyInstance,context:AppContext){
+ app.get('/api/approval-history',request=>{
+  const query=z.object({tool:z.string().max(200).optional(),conversationId:z.string().max(200).optional(),
+   status:z.enum(['approved','denied','cancelled']).optional(),from:z.iso.date().optional()}).strict().parse(request.query);
+  const since=query.from?Date.parse(query.from):Number.NEGATIVE_INFINITY;
+  const decisions=context.store.list('approvals').filter(item=>
+   ['approved','denied','cancelled'].includes(item.status)
+   &&(!query.status||query.status===item.status)&&(!query.conversationId||query.conversationId===item.conversationId)
+   &&(!query.tool||String(item.name).toLowerCase().includes(query.tool.toLowerCase()))
+   &&Date.parse(item.resolvedAt??item.updatedAt??item.createdAt)>=since
+  ).slice(0,200).map(item=>{
+   const chat=context.store.metadata('conversations',item.conversationId);
+   if(chat?.incognito)return null;
+   return {...item,arguments:publicArgs(item.arguments),conversationTitle:chat&&!chat.trashedAt?chat.title:undefined};
+  }).filter(Boolean);
+  return {decisions};
+ });
+}
 const fault=(code:string,message:string)=>Object.assign(new Error(message),{code});
 export function pendingApprovals(app:AppContext,runId:string){return [...app.ephemeral.entries()].filter(([key])=>key.startsWith('approval:'+runId+':')).map(([,item])=>item.record);}
 export function resolveApproval(app:AppContext,runId:string,id:string,approved:boolean){const item=app.ephemeral.get('approval:'+runId+':'+id);if(!item||item.record.status!=='pending')throw fault('APPROVAL_NOT_PENDING','This action is no longer awaiting approval');item.finish(approved);return {ok:true};}
 export async function requestApproval(name:string,args:any,ctx:ToolContext):Promise<void>{
  if(ctx.app.ephemeral.has('lifecycleHooks'))await lifecycle(ctx,'PermissionRequest',{tool_name:name,tool_input:args});
- const record={id:randomUUID(),runId:ctx.runId,conversationId:ctx.conversationId,messageId:ctx.messageId,name,arguments:publicArgs(args),status:'pending',createdAt:new Date().toISOString()},key='approval:'+ctx.runId+':'+record.id;
+ const record={id:randomUUID(),runId:ctx.runId,conversationId:ctx.conversationId,messageId:ctx.messageId,name,arguments:publicArgs(args),status:'pending',createdAt:new Date().toISOString(),resolvedAt:undefined as string|undefined},key='approval:'+ctx.runId+':'+record.id;
  return new Promise((resolve,reject)=>{
   let done=false;
-  const finish=(approved:boolean,cancelled=false)=>{if(done)return;done=true;ctx.signal.removeEventListener('abort',abort);record.status=cancelled?'cancelled':approved?'approved':'denied';ctx.app.ephemeral.delete(key);if(!ctx.incognito)ctx.app.store.put('approvals',record);ctx.emit('approval.resolved',{id:record.id,status:record.status});if(cancelled)reject(fault('CANCELLED','Action cancelled without approval'));else if(!approved)reject(fault('APPROVAL_DENIED','The user denied this action. Do not retry it or switch tools to perform the same action without new authorization.'));else resolve();};
+  const finish=(approved:boolean,cancelled=false)=>{if(done)return;done=true;ctx.signal.removeEventListener('abort',abort);record.status=cancelled?'cancelled':approved?'approved':'denied';record.resolvedAt=new Date().toISOString();ctx.app.ephemeral.delete(key);if(!ctx.incognito)ctx.app.store.put('approvals',record);ctx.emit('approval.resolved',{id:record.id,status:record.status});if(cancelled)reject(fault('CANCELLED','Action cancelled without approval'));else if(!approved)reject(fault('APPROVAL_DENIED','The user denied this action. Do not retry it or switch tools to perform the same action without new authorization.'));else resolve();};
   const abort=()=>finish(false,true);
   ctx.app.ephemeral.set(key,{record,finish});if(!ctx.incognito)ctx.app.store.put('approvals',record);
   ctx.signal.addEventListener('abort',abort,{once:true});ctx.emit('approval.requested',record);ctx.emit('model.status',{messageId:ctx.messageId,phase:'approval'});if(ctx.signal.aborted)abort();

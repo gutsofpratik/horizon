@@ -7,6 +7,7 @@ import {dirname,join} from 'node:path';
 import {createInterface} from 'node:readline';
 import JSZip from 'jszip';
 import {z} from 'zod';
+import type {FastifyInstance} from 'fastify';
 import type {AppContext} from '../app.ts';
 import {BrowserEgress} from '../browser/egress.ts';
 import {installationVerified,rememberInstallation} from '../runtime/installation-stamp.ts';
@@ -102,13 +103,13 @@ export class WindowsObscura {
   return this.preparing;
  }
 
- readonly render:PageRenderer=async(address,maxChars,callerSignal)=>{
+ readonly render:PageRenderer=async(address,maxChars,callerSignal,allowHost)=>{
   const url=publicUrl(address),signal=AbortSignal.any([callerSignal,this.stopping]);
   signal.throwIfAborted();
   const executable=this.executable;
   if(!executable)throw new ToolError('OBSCURA_UNAVAILABLE','Obscura is still being prepared or its installation failed. Check Windows runtime status.');
   if(this.active>=4)throw new ToolError('OBSCURA_BUSY','Obscura is processing other pages. Try again shortly.');
-  const proxy=new BrowserEgress();
+  const proxy=new BrowserEgress(allowHost);
   this.active++;
   try{
    const route=await proxy.start();
@@ -173,4 +174,25 @@ export class WindowsObscura {
 
 export function obscuraRenderer(app:AppContext):PageRenderer|undefined{
  return (app.ephemeral.get('windowsObscura') as WindowsObscura|undefined)?.render;
+}
+
+export function registerWindowsObscura(app:FastifyInstance,context:AppContext){
+ if(process.platform!=='win32'||process.arch!=='x64')return undefined;
+ const existing=context.ephemeral.get('windowsObscura') as WindowsObscura|undefined;
+ if(existing)return existing;
+ const stopping=new AbortController();
+ const obscura=new WindowsObscura(context,stopping.signal);
+ context.ephemeral.set('windowsObscura',obscura);
+ app.addHook('preClose',async()=>stopping.abort());
+ app.addHook('onListen',async()=>{
+  context.ephemeral.set('obscuraHealth',{ready:false,starting:true});
+  void obscura.prepare().then(()=>{
+   context.ephemeral.set('obscuraHealth',{ready:true});
+  },error=>{
+   if(!stopping.signal.aborted){
+    context.ephemeral.set('obscuraHealth',{ready:false,error:(error instanceof Error?error.message:String(error)).slice(0,1000)});
+   }
+  });
+ });
+ return obscura;
 }

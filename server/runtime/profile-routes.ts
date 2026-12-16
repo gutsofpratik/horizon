@@ -1,3 +1,4 @@
+import {z} from 'zod';
 import {saveMemory} from '../storage/memory.ts';
 import {randomBytes} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
@@ -19,5 +20,23 @@ export function registerProfileRoutes(app:FastifyInstance,context:AppContext){
   return {authenticated:result.authenticated,selectRequired:result.selectRequired??false,profile:result.profile??null};
  });
  app.post('/api/profiles/select',async(request:any,reply)=>{const token=randomBytes(32).toString('hex');const result=profiles.select(request.body?.loginId,request.body?.password,token);if(result.selected&&result.restartRequired)reply.header('Set-Cookie',profiles.setCookie(token)).header('Cache-Control','no-store');return result;});
+ app.patch('/api/profiles/current',async(request,reply)=>{
+  const token=profiles.tokenFrom(request);
+  if(!profiles.authenticateSession(token))return reply.code(401).send({error:'Sign in to edit the current profile'});
+  const input=z.object({name:z.string().trim().min(1).max(80),avatarImage:z.string().max(256000).nullable().optional(),
+   currentPassword:z.string().max(1024).optional(),newPassword:z.string().min(8).max(1024).optional(),
+   lockAfterMinutes:z.number().int().nullable().optional()}).strict().parse(request.body);
+  const profile=profiles.edit(token,input);
+  const settings=context.store.get('settings','main')??{id:'main'};
+  if(settings.userName!==profile.name){
+   context.store.put('settings',{...settings,userName:profile.name});
+   saveMemory(context.store,'My name is '+profile.name,undefined,'onboarding','profile-name');
+  }
+  return reply.header('Cache-Control','no-store').send({profile});
+ });
+ app.post('/api/profiles/activity',async(request,reply)=>{
+  if(!profiles.touch(profiles.tokenFrom(request)))return reply.code(401).send({error:'Profile is locked'});
+  return {authenticated:true};
+ });
  app.delete('/api/profiles/session',async(request:any,reply)=>{profiles.logout(profiles.tokenFrom(request));return reply.header('Set-Cookie',profiles.clearCookie()).header('Cache-Control','no-store').send({authenticated:false});});
 }

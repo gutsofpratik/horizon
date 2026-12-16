@@ -1,6 +1,12 @@
 # Horizon
 
-**Horizon v1.0.0** · [What's new](#whats-new-in-v100) · [Horizon Models](https://github.com/gutsofpratik/Horizon-Models) · [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills) · [Packages](#packages) · [Source downloads](#horizon-v100-source) · [Latest desktop build (v0.3.3)](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3)
+**Horizon v2.0.0** · [Downloads](#install-horizon) · [Horizon Models](https://github.com/gutsofpratik/Horizon-Models) · [Horizon Skills](https://github.com/gutsofpratik/Horizon-Skills)
+
+## What’s new in v2.0.0
+
+- **Horizon Code.** The restored desktop interface connects ordinary Code chats on a single local repository to a Rust harness orchestrated by the Copilot SDK. Choose a compatible local model, attach the repository through a project, and keep each message to 200 characters.
+- **Eight coding tools.** Copilot receives the current user message and the definitions for `exec`, `read`, `write`, `patch`, `search`, `inspect`, `verify` and `discover`. Subsequent model calls also receive the current run’s tool results. Command execution requires Horizon approval.
+- **Incognito.** The conversation header displays **You’re incognito**, with a black frame in light mode and a white frame in dark mode.
 
 ## What's new in v1.0.0
 
@@ -8,7 +14,7 @@
 - **GenOffice document tools.** The Windows package uses the native GenOffice engine for Word documents, spreadsheets, presentations, and PDFs. You can edit charts and formulas, replace or delete slides, fill PDF forms, and convert files between supported formats.
 - **Open Computer Use.** Nine actions let the agent inspect running apps on the Windows desktop and interact with their windows using clicks, scrolling, dragging, and keyboard input.
 - **Browser hardening.** The browser control connection stays private to the process. Browsing from the managed worker blocks private network and loopback addresses.
-- **Windows startup.** Horizon starts native services behind the shimmering logo, downloads missing dependencies, and reuses verified installations. Settings → Runtime shows service status.
+- **Windows startup.** Horizon starts native services behind the shimmering logo, downloads missing dependencies, and reuses verified installations. The Windows package allows more time for a slow backend launch and retries once automatically. Settings → Runtime shows service status.
 - **Built-in search.** Windows starts SearXNG on a private loopback endpoint. General, news, and image search use that service by default. Automatic mode can fall back to DuckDuckGo for general searches.
 - **Explicit skill selection.** Choose skills in chat, mention them, or select an assistant with a skill bundle. Creation tools load their required workflow when called.
 - **Artifact saving and document search.** New artifacts and revisions save in a single operation. Research tasks can search the configured provider for public PDF, Word, and PowerPoint files.
@@ -46,11 +52,15 @@ Horizon brings conversations, editable artifacts, Office and PDF files, browser 
 
 ## Install Horizon
 
-### Horizon v1.0.0
+### Horizon v2.0.0
 
-The v1.0.0 release includes the Windows x64 installer and portable ZIP. macOS and Linux builds for v1.0.0 are coming soon. [Windows x64 downloads](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0)
+| Platform | Package |
+| --- | --- |
+| Windows x64 | Setup executable and portable ZIP |
+| macOS 14+ on Apple Silicon | DMG and application ZIP |
+| Linux x64 with an Ubuntu 24.04 baseline | DEB, AppImage and portable ZIP |
 
-[Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0) · [Updated source ZIP](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.zip) · [Updated source tar.gz](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/Horizon-1.0.0-updated-source.tar.gz) · [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v1.0.0/UPDATED-SOURCE-SHA256SUMS.txt)
+[Horizon v2.0.0 release and downloads](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0) · [Previous v1.0.0 release](https://github.com/gutsofpratik/horizon/releases/tag/v1.0.0)
 
 ### Previous desktop release · v0.3.3
 
@@ -81,7 +91,9 @@ The v1.0.0 Windows x64 setup includes WebView2 setup and selectable downloads fo
 
 ### macOS
 
-Install Horizon in Applications, launch it and create a local profile. The bundled macOS package targets Apple Silicon (arm64); an Intel build is not included. Approve operating-system permissions only for features you intend to use. Unsigned packages may be restricted by your security policy; verified publisher signing is not claimed. Source-build instructions are below.
+Open the DMG, move Horizon to Applications, then launch it and create a local profile. The release targets Apple Silicon (arm64). The packaging workflow launches the installed app on macOS 27 and checks the desktop window and bundled backend.
+
+The app is ad hoc signed and Apple notarization requires a Developer ID certificate. Gatekeeper may ask for approval on the first launch. Verify the DMG against `SHA256SUMS.txt` from the release before following Apple's instructions for opening a trusted app. [Apple’s macOS app security guide](https://support.apple.com/en-us/102445)
 
 ### Linux
 
@@ -274,7 +286,7 @@ The pinned AionCore/aionrs backend and external-agent catalog are included behin
 
 ## Build from source
 
-Start with the [Horizon v1.0.0 source archives](#horizon-v100-source). For a prebuilt installation, use the [v0.3.3 desktop packages](https://github.com/gutsofpratik/horizon/releases/tag/v0.3.3).
+Use the source archives or desktop packages from the [Horizon v2.0.0 release](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0).
 
 Prerequisites include Node.js 22.22 or newer and Rust/Cargo. Windows needs MSVC C++ build tools and WebView2. Building Windows packages also requires Go and 7-Zip to assemble the native Open Computer Use and GenOffice packs. macOS needs Xcode command-line tools. Linux needs WebKitGTK 4.1/GTK 3 and the native libraries listed in the packaging workflow. A compatible Python interpreter is needed for local runtime setup when building from source. CUDA requires a compatible NVIDIA driver.
 

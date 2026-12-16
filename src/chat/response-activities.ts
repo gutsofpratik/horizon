@@ -17,7 +17,7 @@ export function responseActivities(message:any,all:any[],live:any[]=[]){
    const gateway=call.function.name==='toolkit';if(gateway&&args.action==='discover'&&result?.status!=='failed')continue;
    const requested=gateway?(args.action==='call'&&typeof args.name==='string'?args.name:'tool_request'):call.function.name;
    const routedCall=routed(requested,gateway?(args.arguments??{}):args);
-   tools.push({callId:result?.data?.activity_call_id??call.id,...routedCall,name:result?.data?.called_tool??routedCall.name,result,gateway:gateway||!!categoryPrefixes[requested]});
+   tools.push({callId:result?.data?.activity_call_id??call.id,messageId:round.id,...routedCall,name:result?.data?.called_tool??routedCall.name,result,gateway:gateway||!!categoryPrefixes[requested]});
   }
  }
  for(const item of live.filter(item=>ids.size>0&&item.runId&&item.runId===message.runId&&(!item.messageId||ids.has(item.messageId)))){

@@ -19,5 +19,14 @@ export function registerOnboarding(app:FastifyInstance,context:AppContext){
   let saved=0;for(const fact of facts){if(!saveMemory(context.store,fact,undefined,'onboarding-import').deduplicated)saved++;}
   progress({step:3});return {saved,total:facts.length};
  });
- app.post('/api/onboarding/complete',(request)=>{const input=z.object({providerId:z.string().optional(),model:z.string().optional(),skipped:z.boolean().default(false)}).strict().parse(request.body);if(!input.skipped&&(!input.providerId||!context.store.get('providers',input.providerId)||!input.model))throw new Error('Choose a configured provider and model, or skip setup');return progress({...input,step:4,completed:true,completedAt:new Date().toISOString()});});
+ app.post('/api/onboarding/complete',request=>{
+  const input=z.object({providerId:z.string().optional(),model:z.string().trim().min(1).max(300).optional(),skipped:z.boolean().default(false)}).strict().parse(request.body);
+  if(!input.skipped&&(!input.providerId||!context.store.get('providers',input.providerId)||!input.model))throw new Error('Choose a configured provider and model, or skip setup');
+  return context.store.transaction(()=>{
+   const settings=context.store.get('settings','main')??{id:'main'};
+   if(!input.skipped)context.store.put('settings',{...settings,providerId:input.providerId,model:input.model});
+   const completion=progress({providerId:input.skipped?undefined:input.providerId,model:input.skipped?undefined:input.model,skipped:input.skipped,step:4,completed:true,completedAt:new Date().toISOString()});
+   return completion;
+  });
+ });
 }

@@ -3,10 +3,11 @@ import type {ProviderType} from './catalog.ts';
 import {providerCredential} from './configuration.ts';
 import {anthropicBody,geminiBody,responsesBody,nativeEvents} from './native.ts';
 import {generateBedrock,vertexEndpoint} from './enterprise.ts';
-import {selectedModelOptions,reasoningOptions,omitSampling,hasExplicitThinkingControl,isReasoningParameterError,type ProviderModelOptions} from './model-options.ts';
+import {resolveModelEffortLevels,type EffortLevel} from './effort-levels.ts';
+import {selectedModelOptions,reasoningOptions,omitSampling,hasExplicitThinkingControl,isReasoningParameterError,resolvedEffort,type ProviderModelOptions} from './model-options.ts';
 export {validateProvider,publicProvider,providerCredential} from './configuration.ts';
 export interface Provider {id:string;name:string;type:ProviderType;baseUrl:string;apiKey?:string;apiKeyEnv?:string;modelIds?:string[];azureApi?:'chat'|'responses';modelOptions?:Record<string,ProviderModelOptions>;profileId?:string;region?:string;awsProfile?:string;projectId?:string;location?:string}
-export interface GenerateRequest {model:string;messages:any[];tools?:any[];temperature?:number;numCtx?:number;maxTokens?:number;thinking?:boolean;reasoningEffort?:'none'|'low'|'medium'|'high';toolChoice?:'auto'|'required';outputFormat?:'json';cacheScope?:string;autoCompact?:boolean;toolProtocol?:'envelope'}
+export interface GenerateRequest {model:string;messages:any[];tools?:any[];temperature?:number;numCtx?:number;maxTokens?:number;thinking?:boolean;reasoningEffort?:EffortLevel;toolChoice?:'auto'|'required';outputFormat?:'json';cacheScope?:string;autoCompact?:boolean;toolProtocol?:'envelope'}
 export function normalizeSystemMessages(messages:any[]){const system=messages.filter(message=>message.role==='system');if(!system.length||system.length===1&&messages[0].role==='system')return messages;const content=system.every(message=>message.content==null||typeof message.content==='string')?system.map(message=>message.content??'').join('\n\n'):system.flatMap(message=>Array.isArray(message.content)?message.content:[{type:'text',text:message.content??''}]);return [{...system[0],content},...messages.filter(message=>message.role!=='system')];}
 const base=(provider:Provider)=>{const url=provider.baseUrl.replace(/\/$/,'');return ['openai','responses'].includes(provider.type)&&new URL(url).pathname==='/'?url+'/v1':url;};
 const headers=(provider:Provider)=>{const key=providerCredential(provider);return {'Content-Type':'application/json',...(provider.type==='anthropic'?{'anthropic-version':'2023-06-01',...(key?{'x-api-key':key}:{})}:provider.type==='gemini'?(key?{'x-goog-api-key':key}:{}):provider.type==='azure'?(key?{'api-key':key}:{}):(key?{Authorization:`Bearer ${key}`}:{}) )};};
@@ -105,10 +106,12 @@ function enrichConnectionModel(provider:Provider,model:any,explicitlyListed=fals
  const declared=!!model.local||model.capabilitiesKnown===true||(Array.isArray(model.capabilities)&&model.capabilities.length>0)||!!supported||typeof model.thinking==='boolean';
  if(!declared||explicitlyListed)capabilities.add('thinking');
  const reasoningMode=model.reasoningMode??(capabilities.has('thinking')?(provider.type==='openai'?'native':'summary'):undefined);
+ const effortLevels=resolveModelEffortLevels({modelId:model.id??model.name??'',providerId:provider.id,providerType:provider.type,capabilities:[...capabilities],rawModel:model,props:model.props});
  return {
   ...model,
   capabilities:[...capabilities],
   reasoningMode,
+  ...(effortLevels?.length?{effortLevels}:{}),
   capabilitiesKnown:declared?true:(model.capabilitiesKnown??false),
   reportedCapabilities:declared?true:!!model.local,
  };
@@ -126,6 +129,7 @@ async function ollamaModelEntry(provider:Provider,model:any,signal?:AbortSignal)
  const fallbackCaps=Array.isArray(model.capabilities)&&model.capabilities.length?model.capabilities:(/gpt-oss|deepseek-r1|qwen3|qwq|magistral|cogito/i.test(id)?['thinking']:[]);
  const capabilities=hasCaps?metadata.capabilities:fallbackCaps;
  const contextLength=modelContextSize(metadata);
+ const effortLevels=resolveModelEffortLevels({modelId:id,providerId:provider.id,providerType:provider.type,capabilities,template:metadata?.template});
  return {
   id,
   name:id,
@@ -138,16 +142,17 @@ async function ollamaModelEntry(provider:Provider,model:any,signal?:AbortSignal)
   reportedCapabilities:hasCaps,
   capabilitiesKnown:hasCaps,
   ...(capabilities.includes('thinking')?{reasoningMode:'native'}:{}),
+  ...(effortLevels?.length?{effortLevels}:{}),
  };
 }
 export async function listModels(provider:Provider,signal?:AbortSignal){
- const configured=(models:any[])=>models.map(model=>{const options=selectedModelOptions(provider,model.id);if(!options)return model;const capabilities=new Set<string>(model.capabilities??[]);if(options.thinkingControl!=='provider-default')capabilities.add('thinking');for(const name of ['vision','tools'] as const)if(options[name]===true)capabilities.add(name);else if(options[name]===false)capabilities.delete(name);return {...model,capabilities:[...capabilities],...(options.thinkingControl!=='provider-default'?{capabilitiesKnown:true,reasoningMode:'summary',reasoningControl:options.thinkingControl}:{}),capabilityOrigin:'user-configuration',configuredCapabilities:{vision:options.vision,tools:options.tools,thinking:options.thinkingControl!=='provider-default'}};});
+ const configured=(models:any[])=>models.map(model=>{const options=selectedModelOptions(provider,model.id);if(!options)return model;const capabilities=new Set<string>(model.capabilities??[]);if(options.thinkingControl!=='provider-default')capabilities.add('thinking');for(const name of ['vision','tools'] as const)if(options[name]===true)capabilities.add(name);else if(options[name]===false)capabilities.delete(name);const nextCaps=[...capabilities];const effortLevels=resolveModelEffortLevels({modelId:model.id??model.name??'',providerId:provider.id,providerType:provider.type,capabilities:nextCaps,reasoningControl:options.thinkingControl,supportsDisable:options.supportsDisable,rawModel:model});return {...model,capabilities:nextCaps,...(effortLevels?.length?{effortLevels}:{}),...(options.thinkingControl!=='provider-default'?{capabilitiesKnown:true,reasoningMode:'summary',reasoningControl:options.thinkingControl}:{}),capabilityOrigin:'user-configuration',configuredCapabilities:{vision:options.vision,tools:options.tools,thinking:options.thinkingControl!=='provider-default'}};});
  if(provider.modelIds?.length){
   if(provider.type==='ollama')return configured(await Promise.all(provider.modelIds.map(id=>ollamaModelEntry(provider,{id},signal))));
   const probe=await probeRemoteMetadata(provider,signal);
   return configured(provider.modelIds.map(id=>{
    const info=matchRemoteModel(id,probe.models,probe.props);
-   return enrichConnectionModel(provider,{id,name:id,providerId:provider.id,providerName:provider.name,capabilities:[...info.capabilities],supported_parameters:info.matched?.supported_parameters,architecture:info.matched?.architecture,thinking:info.matched?.thinking,reportedCapabilities:false,capabilitiesKnown:false,...(info.contextTokens?{contextLength:info.contextTokens}:{}),...(info.outputTokens?{outputLength:info.outputTokens}:{}),...(info.temperature!==undefined?{temperature:info.temperature}:{})},true);
+   return enrichConnectionModel(provider,{id,name:id,providerId:provider.id,providerName:provider.name,capabilities:[...info.capabilities],supported_parameters:info.matched?.supported_parameters,architecture:info.matched?.architecture,thinking:info.matched?.thinking,effortLevels:info.matched?.effortLevels,supported_reasoning_levels:info.matched?.supported_reasoning_levels,reasoning_levels:info.matched?.reasoning_levels,effort_levels:info.matched?.effort_levels,props:probe.props,reportedCapabilities:false,capabilitiesKnown:false,...(info.contextTokens?{contextLength:info.contextTokens}:{}),...(info.outputTokens?{outputLength:info.outputTokens}:{}),...(info.temperature!==undefined?{temperature:info.temperature}:{})},true);
   }));
  }
  if(['bedrock','vertex','azure'].includes(provider.type))throw new Error('Enter exact model or deployment IDs for '+provider.name+'; automatic discovery is unavailable');
@@ -165,18 +170,19 @@ export async function listModels(provider:Provider,signal?:AbortSignal){
    ...(propsMatches&&/effort_map|reasoning/i.test(String(probe.props?.chat_template??''))?['thinking']:[]),
   ];
   const capabilities=[...new Set([...(Array.isArray(model.capabilities)?model.capabilities:[]),...extraCaps])];
-  return enrichConnectionModel(provider,{id,name:model.displayName??model.display_name??model.name??model.id,providerId:provider.id,providerName:provider.name,capabilities,supported_parameters:model.supported_parameters,architecture:model.architecture,thinking:model.thinking,reportedCapabilities:!!model.local,local:!!model.local,loaded:model.loaded,reasoningMode:model.reasoningMode,capabilitiesKnown:model.capabilitiesKnown,runtimeInfo:model.runtimeInfo,...(contextLength?{contextLength}:{}),...(outputLength?{outputLength}:{}),...(temperature!==undefined?{temperature}:{})});
+  return enrichConnectionModel(provider,{id,name:model.displayName??model.display_name??model.name??model.id,providerId:provider.id,providerName:provider.name,capabilities,supported_parameters:model.supported_parameters,architecture:model.architecture,thinking:model.thinking,effortLevels:model.effortLevels,supported_reasoning_levels:model.supported_reasoning_levels,reasoning_levels:model.reasoning_levels,effort_levels:model.effort_levels,props:propsMatches?probe.props:undefined,reportedCapabilities:!!model.local,local:!!model.local,loaded:model.loaded,reasoningMode:model.reasoningMode,capabilitiesKnown:model.capabilitiesKnown,runtimeInfo:model.runtimeInfo,...(contextLength?{contextLength}:{}),...(outputLength?{outputLength}:{}),...(temperature!==undefined?{temperature}:{})});
  }));
 }
 async function postWithReasoningFallback(url:string,headersInit:HeadersInit,buildBody:(allowDefaultReasoning:boolean)=>any,allowFallback:boolean,signal:AbortSignal){
  const initial=buildBody(true);
  const first=await fetch(url,{method:'POST',headers:headersInit,body:JSON.stringify(initial),redirect:'error',signal});
- if(first.ok)return first;
+ if(first.ok)return {response:first,reasoningFallback:false};
  const message=await responseErrorMessage(first);
  if(allowFallback&&isReasoningParameterError(first.status,message)){
   const fallback=buildBody(false);
   if(JSON.stringify(fallback)!==JSON.stringify(initial)){
-   return checked(await fetch(url,{method:'POST',headers:headersInit,body:JSON.stringify(fallback),redirect:'error',signal}));
+   const response=await checked(await fetch(url,{method:'POST',headers:headersInit,body:JSON.stringify(fallback),redirect:'error',signal}));
+   return {response,reasoningFallback:true};
   }
  }
  throw new Error(`${first.status}: ${message.slice(0,1500)}`);
@@ -190,13 +196,16 @@ export async function* generate(provider:Provider,request:GenerateRequest,signal
   const vertex=provider.type==='vertex'?await vertexEndpoint(provider,request.model):undefined;
   const path=provider.type==='anthropic'?'/messages':provider.type==='gemini'?`/models/${encodeURIComponent(request.model.replace(/^models\//,''))}:streamGenerateContent?alt=sse`:'/responses';
   const buildBody=(allowDefault:boolean)=>provider.type==='anthropic'?anthropicBody(request,options,provider,allowDefault):['gemini','vertex'].includes(provider.type)?geminiBody(request,options,provider,allowDefault):responsesBody(request,options,provider,allowDefault);
-  const response=await postWithReasoningFallback(vertex?.url??base(provider)+path,{...headers(provider),...vertex?.headers},buildBody,allowFallback,signal);
+  const {response,reasoningFallback}=await postWithReasoningFallback(vertex?.url??base(provider)+path,{...headers(provider),...vertex?.headers},buildBody,allowFallback,signal);
+  if(reasoningFallback&&(request.thinking===true||request.reasoningEffort!==undefined))yield {type:'reasoning_fallback'};
   if(!response.body)throw new Error('Model returned no stream');yield* nativeEvents(decodeRecords(response.body,'sse',signal),provider.type);return;
  }
  if(provider.type==='ollama')request={...request,messages:request.messages.map(({providerData,...message})=>message)};
+ const effort=resolvedEffort(request);
  if(provider.type==='openai'||provider.type==='azure'&&provider.azureApi==='chat')request={...request,messages:request.messages.map(message=>{const {images,providerData,...rest}=message;return images?.length?{...rest,content:[{type:'text',text:message.content},...images.map((image:string)=>({type:'image_url',image_url:{url:`data:image/${image.startsWith('iVBOR')?'png':'jpeg'};base64,${image}`}}))]}:rest;})};
- const buildBody=(allowDefault:boolean)=>provider.type==='ollama'?{model:request.model,messages:request.messages,stream:true,keep_alive:-1,options:{...(request.numCtx?{num_ctx:request.numCtx}:{}),...(request.maxTokens!==undefined?{num_predict:request.maxTokens}:{}),...(request.temperature!==undefined?{temperature:request.temperature}:{})},...(request.outputFormat?{format:request.outputFormat}:{}),...(request.tools?.length?{tools:request.tools}:{}),...(allowDefault?{think:/gpt-oss/i.test(request.model)?(request.thinking&&request.reasoningEffort!=='none'?(request.reasoningEffort==='high'?'high':request.reasoningEffort==='low'?'low':'medium'):'low'):Boolean(request.thinking&&request.reasoningEffort!=='none')}:{})}:{model:request.model,messages:request.messages,stream:true,...(request.outputFormat?{response_format:{type:'json_object'}}:{}),...(!omitSampling(options,request,provider,allowDefault)&&request.temperature!==undefined?{temperature:request.temperature}:{}),...reasoningOptions(request,options,provider,allowDefault),...(request.maxTokens!==undefined?{max_tokens:request.maxTokens}:{}),...(provider.id==='builtin'?{thinking:!!request.thinking,reasoning_effort:request.reasoningEffort,cache_scope:request.cacheScope,auto_compact:request.autoCompact===true,...(request.toolProtocol?{tool_protocol:request.toolProtocol}:{})}:{}),...(request.tools?.length?{tools:request.tools,tool_choice:request.toolChoice??'auto'}:{})};
- const response=await postWithReasoningFallback(base(provider)+(provider.type==='ollama'?'/api/chat':'/chat/completions'),headers(provider),buildBody,allowFallback,signal);
+ const buildBody=(allowDefault:boolean)=>provider.type==='ollama'?{model:request.model,messages:request.messages,stream:true,keep_alive:-1,options:{...(request.numCtx?{num_ctx:request.numCtx}:{}),...(request.maxTokens!==undefined?{num_predict:request.maxTokens}:{}),...(request.temperature!==undefined?{temperature:request.temperature}:{})},...(request.outputFormat?{format:request.outputFormat}:{}),...(request.tools?.length?{tools:request.tools}:{}),...(allowDefault&&effort?{think:/gpt-oss/i.test(request.model)?(effort==='xhigh'?'high':effort==='none'||effort==='minimal'?'low':effort):effort!=='none'}:{})}:{model:request.model,messages:request.messages,stream:true,...(request.outputFormat?{response_format:{type:'json_object'}}:{}),...(!omitSampling(options,request,provider,allowDefault)&&request.temperature!==undefined?{temperature:request.temperature}:{}),...reasoningOptions(request,options,provider,allowDefault),...(request.maxTokens!==undefined?{max_tokens:request.maxTokens}:{}),...(provider.id==='builtin'?{thinking:effort!==undefined&&effort!=='none',reasoning_effort:effort,cache_scope:request.cacheScope,auto_compact:request.autoCompact===true,...(request.toolProtocol?{tool_protocol:request.toolProtocol}:{})}:{}),...(request.tools?.length?{tools:request.tools,tool_choice:request.toolChoice??'auto'}:{})};
+ const {response,reasoningFallback}=await postWithReasoningFallback(base(provider)+(provider.type==='ollama'?'/api/chat':'/chat/completions'),headers(provider),buildBody,allowFallback,signal);
+ if(reasoningFallback&&(request.thinking===true||request.reasoningEffort!==undefined))yield {type:'reasoning_fallback'};
  if(!response.body)throw new Error('Model returned no stream');
  try{yield* normalizeEvents(decodeRecords(response.body,provider.type==='ollama'?'ndjson':'sse',signal),provider.type==='ollama'?'ollama':'openai');}catch(error){if(signal.aborted)throw new DOMException('Model generation cancelled','AbortError');if((error as Error).message==='terminated')throw new Error('The model connection closed before generation finished. No incomplete tool call was executed.',{cause:error});throw error;}
 }

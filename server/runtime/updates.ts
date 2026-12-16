@@ -50,7 +50,9 @@ export class Updates {
    if(!/^\d+\.\d+\.\d+$/.test(version)||body.draft||body.prerelease)throw new Error('GitHub returned an invalid stable release');
    const pkg=JSON.parse(await readFile(join(this.app.root,'package.json'),'utf8'));
    const a=version.split('.').map(Number),b=String(pkg.version).split('.').map(Number),index=a.findIndex((n,i)=>n!==b[i]);
-   this.release={version,url:'https://github.com/gutsofpratik/Horizon/releases/tag/'+encodeURIComponent(body.tag_name),newer:index>=0&&a[index]>b[index],publishedAt:body.published_at};
+   const uploads=Array.isArray(body.assets)?body.assets:undefined;
+   const sourceOnly=uploads?.every((file:any)=>typeof file.name==='string'&&/^horizon[-_.]source[-_.].+\.(zip|tar\.gz)$/i.test(file.name))??false;
+   this.release={version,url:'https://github.com/gutsofpratik/Horizon/releases/tag/'+encodeURIComponent(body.tag_name),newer:index>=0&&a[index]>b[index],publishedAt:body.published_at,sourceOnly};
    if(this.release.newer&&await this.trust()){
     await this.check();
     if(this.preferences().automaticDownload&&this.cached){
@@ -66,6 +68,43 @@ export class Updates {
  private async trust(){let input:any;try{input=JSON.parse(await readFile(join(this.app.root,'runtime/update-trust.json'),'utf8'));}catch{return null;}if(!input.publicKey||!input.endpoint)return null;const key=createPublicKey(input.publicKey);if(key.asymmetricKeyType!=='ed25519')throw new Error('Update trust requires an Ed25519 public key');return {key,endpoint:address(input.endpoint)};}
  async status(){return {currentVersion:JSON.parse(await readFile(join(this.app.root,'package.json'),'utf8')).version,release:this.release,checkedAt:this.checkedAt,error:this.lastError,checking:this.checking,preferences:this.preferences(),downloading:this.busy,staged:this.app.store.list('staged_updates').filter((item:any)=>item.status==='verified_download').map((item:any)=>({version:item.version,createdAt:item.createdAt})),configured:!!await this.trust(),platform:process.platform,arch:process.arch,available:this.cached??null,automaticInstall:process.platform==='win32'&&!!await this.trust(),reason:'Signed metadata and checksummed staging are separate from OS publisher signing. Verified Windows updates install after the desktop app fully exits.'};}
  async check(){const trust=await this.trust();if(!trust)throw new Error('Public update signing is not configured. Add a publisher-controlled public key and signed-metadata endpoint to the build trust manifest.');const res=await response(trust.endpoint);const chunks:Uint8Array[]=[];let length=0;for await(const bytes of res.body as any){length+=bytes.length;if(length>262144)throw new Error('Update metadata is too large');chunks.push(bytes);}const envelope=z.object({payload:z.string().max(240000),signature:z.string().max(200)}).strict().parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));const payload=Buffer.from(envelope.payload,'base64');if(!verify(null,payload,trust.key,Buffer.from(envelope.signature,'base64')))throw new Error('Update signature is invalid');const parsed=manifest.parse(JSON.parse(payload.toString('utf8')));if(Date.parse(parsed.expiresAt)<=Date.now()||Date.parse(parsed.publishedAt)>Date.now()+300000)throw new Error('Update metadata is expired or dated in the future');const pkg=JSON.parse(await readFile(join(this.app.root,'package.json'),'utf8'));const current=String(pkg.version).split('.').map(Number),next=parsed.version.split('.').map(Number);const different=next.findIndex((n,i)=>n!==current[i]);if(different<0||next[different]<current[different]){this.cached=undefined;return {upToDate:true,version:pkg.version};}this.app.store.put('update_metadata',{id:'main',...envelope});this.cached=parsed;return {available:parsed,platform:process.platform,arch:process.arch};}
- async stage(index:number){if(this.busy)throw new Error('An update download is already running');if(!this.cached||Date.parse(this.cached.expiresAt)<=Date.now())throw new Error('Check signed update metadata first');const item=this.cached.assets[index];if(!item||item.platform!==process.platform||item.arch!==process.arch)throw new Error('Choose a release asset for this exact platform and architecture');this.busy=true;const directory=join(this.app.dataDirectory,'updates'),id=randomUUID(),part=join(directory,id+'.partial'),target=join(directory,id+(item.platform==='win32'&&item.kind==='installer'?'.exe':'.package'));let file;try{await mkdir(directory,{recursive:true});file=await open(part,'wx',0o600);const res=await response(item.url),hash=createHash('sha256');let bytes=0;if(!res.body)throw new Error('Release response has no body');for await(const chunk of res.body as any){bytes+=chunk.length;if(bytes>item.bytes)throw new Error('Release exceeds its signed size');hash.update(chunk);await file.write(chunk);}if(bytes!==item.bytes||hash.digest('hex')!==item.sha256)throw new Error('Release checksum or size does not match signed metadata');await file.close();file=undefined;await rename(part,target);return this.app.store.put('staged_updates',{id,version:this.cached.version,asset:item,status:'verified_download',path:target,createdAt:new Date().toISOString(),requiresExplicitInstaller:true});}finally{await file?.close().catch(()=>{});await unlink(part).catch(()=>{});this.busy=false;}}
+ async stage(index:number){
+  if(this.busy)throw new Error('An update download is already running');
+  const release=this.cached;
+  if(!release||Date.parse(release.expiresAt)<=Date.now())throw new Error('Check signed update metadata first');
+  const item=release.assets[index];
+  if(!item||item.platform!==process.platform||item.arch!==process.arch)throw new Error('Choose a release asset for this exact platform and architecture');
+  this.busy=true;
+  const directory=join(this.app.dataDirectory,'updates'),id=randomUUID(),part=join(directory,id+'.partial');
+  const target=join(directory,id+(item.platform==='win32'&&item.kind==='installer'?'.exe':'.package'));
+  let file:Awaited<ReturnType<typeof open>>|undefined;
+  try{
+   await mkdir(directory,{recursive:true});
+   file=await open(part,'wx',0o600);
+   const res=await response(item.url),hash=createHash('sha256');
+   let bytes=0;
+   if(!res.body)throw new Error('Release response has no body');
+   for await(const chunk of res.body as unknown as AsyncIterable<Uint8Array>){
+    bytes+=chunk.length;
+    if(bytes>item.bytes)throw new Error('Release exceeds its signed size');
+    hash.update(chunk);
+    await file.writeFile(chunk);
+   }
+   if(bytes!==item.bytes||hash.digest('hex')!==item.sha256)throw new Error('Release checksum or size does not match signed metadata');
+   await file.close();
+   file=undefined;
+   await rename(part,target);
+   try{
+    return this.app.store.put('staged_updates',{id,version:release.version,asset:item,status:'verified_download',path:target,createdAt:new Date().toISOString(),requiresExplicitInstaller:true});
+   }catch(error){
+    await unlink(target);
+    throw error;
+   }
+  }finally{
+   await file?.close().catch(()=>{});
+   await unlink(part).catch(()=>{});
+   this.busy=false;
+  }
+ }
 }
 export function registerUpdates(app:FastifyInstance,context:AppContext){const updates=new Updates(context);context.ephemeral.set('updates',updates);app.get('/api/updates',()=>updates.status());app.post('/api/updates/prepare-install',()=>updates.prepareInstall());app.post('/api/updates/check',()=>updates.checkRelease());app.patch('/api/updates/preferences',request=>{const prefs=updates.configure(z.object({automaticCheck:z.boolean().optional(),automaticDownload:z.boolean().optional(),automaticInstall:z.boolean().optional()}).strict().parse(request.body));if(prefs.automaticCheck)void updates.checkRelease().catch(error=>app.log.warn({err:error},'Update check unavailable'));return prefs;});let timer:ReturnType<typeof setInterval>|undefined;let initial:ReturnType<typeof setTimeout>|undefined;app.addHook('onReady',async()=>{const run=()=>{if(updates.preferences().automaticCheck)void updates.checkRelease().catch(error=>app.log.warn({err:error},'Update check unavailable'));};initial=setTimeout(run,30000);initial.unref();timer=setInterval(run,6*60*60*1000);timer.unref();});app.addHook('onClose',async()=>{clearTimeout(initial);clearInterval(timer);});app.post('/api/updates/stage',(request)=>updates.stage(z.object({asset:z.number().int().nonnegative()}).strict().parse(request.body).asset));}

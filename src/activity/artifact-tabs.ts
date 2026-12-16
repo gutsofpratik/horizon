@@ -86,3 +86,17 @@ export function openArtifactsBrowserInTabs(tabs:ChatTab[]):{tabs:ChatTab[];activ
  }
  return {tabs:[...tabs,nextTab],activeTabId:nextTab.id};
 }
+
+export function openFileInTabs(tabs:ChatTab[],file:{id:string;name?:string}):{tabs:ChatTab[];activeTabId:string}{
+ const existing=tabs.find(tab=>tab.kind==='file'&&tab.fileId===file.id);
+ if(existing){
+  const updated=file.name&&existing.title!==file.name?tabs.map(tab=>tab.id===existing.id?{...tab,title:file.name!}:tab):tabs;
+  return {tabs:updated,activeTabId:existing.id};
+ }
+ const id='file-'+file.id;
+ const nextTab:ChatTab={id,title:file.name?.trim()||'Document',kind:'file',fileId:file.id};
+ if(tabs.length===1&&tabs[0].id.startsWith('new-')&&tabs[0].kind==='new'){
+  return {tabs:[nextTab],activeTabId:id};
+ }
+ return {tabs:[...tabs,nextTab],activeTabId:id};
+}

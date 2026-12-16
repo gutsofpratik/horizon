@@ -42,9 +42,9 @@ export class Store {
     catch(error){if(!nested)this.db.exec('ROLLBACK');throw error;}
     finally{this.transactionDepth--;}
   }
-  put(bucket:string,value:Entity):Entity {
+  put(bucket:string,value:Entity,preserveUpdatedAt=false):Entity {
     return this.transaction(()=>{
-      const entity={...value,updatedAt:new Date().toISOString()};
+      const entity={...value,updatedAt:preserveUpdatedAt&&value.updatedAt?value.updatedAt:new Date().toISOString()};
       this.db.prepare('INSERT INTO entities VALUES(?,?,?,?) ON CONFLICT(bucket,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at').run(bucket,entity.id,JSON.stringify(entity),entity.updatedAt);
       this.db.prepare('DELETE FROM entity_search WHERE bucket=? AND id=?').run(bucket,entity.id);
       if(searchable.has(bucket))this.db.prepare('INSERT INTO entity_search(bucket,id,body) VALUES(?,?,?)').run(bucket,entity.id,JSON.stringify(entity));

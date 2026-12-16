@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["macos-14"]' || inputs.platform == 'windows' && '["windows-latest"]' || '["windows-latest","macos-14","ubuntu-24.04"]') }}
+        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["xcode-27"]' || inputs.platform == 'windows' && '["windows-latest"]' || '["windows-latest","xcode-27","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -27,6 +27,7 @@ jobs:
         with:
           workspaces: |
             vendor/AionCore -> ../../.local/engine-target
+            harness -> ../.local/harness-target
             src-tauri -> target
           cache-on-failure: true
       - name: Linux native dependencies
@@ -45,6 +46,10 @@ jobs:
       - run: npm run package:native
       - name: Verify platform packages
         run: node scripts/release/verify-native-packages.mjs
+      - name: Launch the installed DMG app on macOS 27
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash scripts/release/smoke-macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Horizon-${{ runner.os }}-${{ runner.arch }}

@@ -36,7 +36,7 @@
 .thinking-shimmer{display:inline-block;flex:0 1 auto!important;background-image:linear-gradient(90deg,var(--muted) 0%,var(--muted) 42%,var(--text) 50%,var(--muted) 58%,var(--muted) 100%);background-size:300% 100%;animation:thinking-flow 2.8s linear infinite;}@keyframes thinking-flow{from{background-position:150% 0}to{background-position:-150% 0}}
 
 @media(prefers-reduced-motion:reduce){.thinking-shimmer{animation:none!important;background:none;color:var(--muted)}}:root[data-motion="reduced"] .thinking-shimmer{animation:none!important;background:none;color:var(--muted)}
-.web-browser-content{min-height:260px;outline:none;overflow:hidden;background:white;touch-action:none}.web-browser-content img{display:block;width:100%;height:auto;user-select:none}.web-browser-status{font-size:11px;color:var(--muted);padding:8px 10px}.web-browser-content .panel-empty{min-height:260px}
+.web-browser-content{min-height:260px;outline:none;overflow:hidden;background:white;touch-action:none}.web-browser-content img{display:block;width:100%;height:auto;user-select:none}.web-browser-content .panel-empty{min-height:260px}
 .composer-wrap{position:relative}
 .composer-mention-menu{position:absolute;bottom:calc(100% + 8px);left:0;right:0;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:0 10px 30px #0002;overflow:hidden;text-align:left;color:var(--text)}
 .mention-heading{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;font-size:13px;font-weight:500;border-bottom:1px solid var(--line)}

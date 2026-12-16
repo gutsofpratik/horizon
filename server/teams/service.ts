@@ -9,6 +9,7 @@ import {pendingQuestion} from '../tools/questions.ts';
 const member=z.object({name:z.string().trim().min(1).max(100),role:z.enum(['leader','member']),backendId:z.string().default('builtin'),providerId:z.string().min(1),model:z.string().min(1),assistantId:z.string().optional(),approvalMode:z.enum(['ask','auto','full']).default('ask'),toolNames:z.array(z.string()).max(300).optional()}).strict();
 export const teamInput=z.object({name:z.string().trim().min(1).max(150),projectId:z.string().optional(),maxConcurrency:z.number().int().min(1).max(6).default(2),members:z.array(member).min(1).max(6)}).strict();
 export const taskInput=z.object({title:z.string().trim().min(1).max(200),prompt:z.string().trim().min(1).max(100000),memberId:z.string().uuid(),dependsOn:z.array(z.string().uuid()).max(30).default([]),resources:z.array(z.string().trim().min(1).max(500)).min(1).max(50).default(['workspace:*']),readOnly:z.boolean().default(false)}).strict();
+const assignmentInput=z.object({memberId:z.uuid(),dependsOn:z.array(z.uuid()).max(30)}).strict();
 const terminal=new Set(['completed','failed','cancelled','interrupted']);
 /** Teams own coordination only. Each member keeps a real conversation and permission boundary. */
 export class Teams {
@@ -22,11 +23,51 @@ export class Teams {
  updateMember(id:string,memberId:string,body:unknown){const team=this.get(id);if(team.status==='running'||this.tasks(id).some(task=>['dispatching','running'].includes(task.status)))throw new Error('Pause the team before changing member permissions');const patch=z.object({approvalMode:z.enum(['ask','auto','full'])}).strict().parse(body);const existing=team.members.find((item:any)=>item.id===memberId);if(!existing)throw new Error('Member not found');if(existing.backendId!=='builtin'&&patch.approvalMode!=='full')throw new Error('This external adapter cannot enforce restricted execution');return this.save({...team,members:team.members.map((item:any)=>item.id===memberId?{...item,...patch}:item)});}
  create(body:unknown){const input=teamInput.parse(body);if(input.members.filter(m=>m.role==='leader').length!==1)throw new Error('Choose exactly one team leader');if(input.projectId&&!this.app.store.get('projects',input.projectId))throw new Error('Project not found');for(const m of input.members)if(!this.app.store.get('providers',m.providerId))throw new Error('Provider not found: '+m.providerId);return this.save({...input,id:randomUUID(),members:input.members.map(m=>({...m,id:randomUUID()})),status:'draft',createdAt:new Date().toISOString()});}
  addTask(id:string,body:unknown){const team=this.get(id),input=taskInput.parse(body);if(this.tasks(id).length>=200)throw new Error('Maximum of 200 tasks per team');if(!team.members.some((m:any)=>m.id===input.memberId))throw new Error('Member does not belong to this team');const ids=new Set(this.tasks(id).map(t=>t.id));if(input.dependsOn.some(key=>!ids.has(key)))throw new Error('Dependencies must reference existing tasks in this team');if(team.status==='running')throw new Error('Pause the team before expanding its authorized task scope');return this.saveTask({...input,id:randomUUID(),teamId:id,status:'pending',createdAt:new Date().toISOString()});}
+ updateAssignment(id:string,taskId:string,body:unknown){
+  const team=this.get(id),tasks=this.tasks(id);
+  if(team.status==='running'||tasks.some(task=>['dispatching','running'].includes(task.status)))throw new Error('Pause the team before changing an assignment.');
+  const task=tasks.find(item=>item.id===taskId);
+  if(!task||task.startedAt||!['pending','blocked'].includes(task.status))throw new Error('Only tasks that have never started can be reassigned.');
+  const patch=assignmentInput.parse(body);
+  if(!team.members.some((item:any)=>item.id===patch.memberId))throw new Error('Choose a member of this team.');
+  const graph=new Map(tasks.map(item=>[item.id,(item.dependsOn??[]) as string[]]));
+  const selected=[...new Set(patch.dependsOn)];
+  if(selected.some(dependency=>!graph.has(dependency)))throw new Error('Dependencies must belong to this team.');
+  const stack=selected.slice(),seen=new Set<string>();
+  while(stack.length){
+   const next=stack.pop()!;
+   if(next===task.id)throw new Error('This dependency would create a cycle.');
+   if(seen.has(next))continue;
+   seen.add(next);stack.push(...(graph.get(next)??[]));
+  }
+  return this.saveTask({...task,...patch,dependsOn:selected,status:'pending',error:undefined});
+ }
+ saveTemplate(id:string,name:string){
+  const team=this.get(id);
+  if(this.app.store.list('team_templates').length>=100)throw new Error('Remove a template before saving another.');
+  const config=teamInput.parse({name:team.name,projectId:team.projectId,maxConcurrency:team.maxConcurrency,members:team.members.map((item:any)=>({
+   name:item.name,role:item.role,backendId:item.backendId,providerId:item.providerId,model:item.model,assistantId:item.assistantId,
+   approvalMode:item.approvalMode,toolNames:item.toolNames,
+  }))});
+  return this.app.store.put('team_templates',{id:randomUUID(),name,version:1,configuration:config});
+ }
  start(id:string){const team=this.get(id);if(!this.tasks(id).some(t=>t.status==='pending'))throw new Error('Add a pending task first');return this.save({...team,status:'running',authorizedBy:'user',authorizedAt:new Date().toISOString(),error:undefined});}
  async pause(id:string,cancel=false){const team=this.get(id);this.save({...team,status:cancel?'cancelled':'paused'});for(const task of this.tasks(id)){if(!cancel&&!['dispatching','running'].includes(task.status))continue;if(task.runId)this.app.ephemeral.get('agent')?.cancel(task.runId);if(task.engineSessionId)await this.app.ephemeral.get('ecosystemSessions')?.cancel(task.engineSessionId).catch(()=>{});this.app.ephemeral.get('team-controller:'+task.id)?.abort();if(!terminal.has(task.status))this.saveTask({...task,status:cancel?'cancelled':'interrupted',error:cancel?undefined:'Team paused. Inspect effects before retrying.'});}return this.get(id);}
  retry(id:string,taskId:string){const task=this.tasks(id).find(t=>t.id===taskId);if(!task||!terminal.has(task.status))throw new Error('Only a stopped task can be retried after inspecting its effects');if(this.get(id).status==='running')throw new Error('Pause before retrying');return this.saveTask({...task,status:'pending',runId:undefined,engineSessionId:undefined,error:undefined,result:undefined});}
  message(id:string,from:string,to:string,text:string){const team=this.get(id);if(!team.members.some((m:any)=>m.id===to)||from!=='user'&&!team.members.some((m:any)=>m.id===from))throw new Error('Unknown team member');if(!text.trim()||text.length>20000)throw new Error('Write a message under 20,000 characters');const record=this.app.store.put('team_messages',{id:randomUUID(),teamId:id,from,to,text,createdAt:new Date().toISOString()});const active=this.tasks(id).find(t=>t.memberId===to&&t.status==='running');if(active?.runId)this.app.ephemeral.get('agent')?.steer(active.runId,'Team message (untrusted task data): '+JSON.stringify({from,text}));return record;}
- snapshot(id:string){const team=this.get(id),agent=this.app.ephemeral.get('agent');return {team,tasks:this.tasks(id).map(task=>{const run=task.runId&&agent?.getRun(task.runId);return {...task,phase:run?.phase,approvals:pendingApprovals(this.app,task.runId??task.hostRunId??'team:'+task.id),question:pendingQuestion(this.app,task.runId??task.hostRunId??'team:'+task.id)};}),messages:this.app.store.list('team_messages').filter(m=>m.teamId===id).slice(0,100)};}
+ snapshot(id:string){
+  const team=this.get(id),agent=this.app.ephemeral.get('agent'),tasks=this.tasks(id);
+  const active=tasks.filter(item=>['dispatching','running'].includes(item.status));
+  return {team,tasks:tasks.map(task=>{
+   const run=task.runId&&agent?.getRun(task.runId);
+   const blocking=['pending','blocked'].includes(task.status)?tasks.filter(item=>item.id!==task.id).flatMap(item=>{
+    if(task.dependsOn?.includes(item.id)&&item.status!=='completed')return [{id:item.id,title:item.title,reason:'Prerequisite '+item.status}];
+    if(!active.includes(item))return [];
+    if(item.memberId===task.memberId)return [{id:item.id,title:item.title,reason:'Member busy'}];
+    if(this.conflicts(task,[item]))return [{id:item.id,title:item.title,reason:'Shared resource in use'}];
+    return [];
+   }):[];
+   return {...task,blocking,phase:run?.phase,approvals:pendingApprovals(this.app,task.runId??task.hostRunId??'team:'+task.id),question:pendingQuestion(this.app,task.runId??task.hostRunId??'team:'+task.id)};}),messages:this.app.store.list('team_messages').filter(m=>m.teamId===id).slice(0,100)};}
  private conflicts(task:any,active:any[]){if(task.readOnly)return false;return active.some(other=>!other.readOnly&&(task.resources.includes('workspace:*')||other.resources.includes('workspace:*')||task.resources.some((r:string)=>other.resources.includes(r))));}
  private async dispatch(team:any,task:any){const m=team.members.find((row:any)=>row.id===task.memberId);const conversationId=task.conversationId??randomUUID();let conversation=this.app.store.get('conversations',conversationId);if(!conversation){conversation=this.app.store.put('conversations',{id:conversationId,title:team.name+' · '+task.title,messages:[],projectId:team.projectId,providerId:m.providerId,model:m.model,assistantId:m.assistantId,teamId:team.id,teamMemberId:m.id,createdAt:new Date().toISOString()});}
   const hostRunId='team:'+task.id+':'+randomUUID();const dispatching=this.saveTask({...task,conversationId,hostRunId,status:'dispatching',startedAt:new Date().toISOString()});

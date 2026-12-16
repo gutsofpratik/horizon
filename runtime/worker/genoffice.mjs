@@ -140,6 +140,7 @@ export async function office(operation,args,transport){
  const workspace=transport?.workspace??root;
  const resolvePath=transport?.resolvePath??scoped;
  const work=await mkdtemp(join(transport?.temp??tmpdir(),'genoffice-'));
+ let preserveWork=false;
  try{
   const budget={remaining:200*1024*1024};
   const source=await stageFile(work,args.source,budget,resolvePath);
@@ -239,10 +240,11 @@ export async function office(operation,args,transport){
     result=await call('render',[source],{out:deliver,page:args.page,scale:args.scale,el:args.element,pad:args.pad});
     const images=(await readdir(deliver)).filter(name=>extension(name)==='png').sort();
     if(!images.length)throw fault('OFFICE_OUTPUT','GenOffice did not render a PNG');
-    const files=await exportFiles(images.map(name=>join(deliver,name)),workspace,resolvePath);
     const bytes=await readFile(join(deliver,images[0]));
-    const screenshot={path:files[0].path,width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),image:bytes.toString('base64')};
-    return {...bounded(result),screenshot,files:files.slice(1)};
+    const screenshot={width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),image:bytes.toString('base64')};
+    if(args.preview_only)return {summary:'Rendered document preview',screenshot};
+    const files=await exportFiles(images.map(name=>join(deliver,name)),workspace,resolvePath);
+    return {...bounded(result),screenshot:{...screenshot,path:files[0].path},files:files.slice(1)};
    }
    case 'document_guide': {
     result=await call('guide',args.topic?[args.domain,args.topic]:[args.domain],{index:!args.topic});
@@ -318,7 +320,10 @@ export async function office(operation,args,transport){
     throw fault('UNKNOWN_OPERATION','Unknown GenOffice operation');
   }
   return bounded({...result,files:output?await exportFiles([output],workspace,resolvePath):[]});
+ }catch(error){
+  preserveWork=error?.code==='GENOFFICE_STOP_UNCONFIRMED';
+  throw error;
  }finally{
-  await rm(work,{recursive:true,force:true});
+  if(!preserveWork)await rm(work,{recursive:true,force:true,maxRetries:5,retryDelay:120});
  }
 }

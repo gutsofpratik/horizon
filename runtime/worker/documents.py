@@ -157,11 +157,23 @@ elif op=='chart_create':
 elif op=='image_transform':
     from PIL import Image
     image=Image.open(scoped(a['file_path']));operation=a['operation']
-    if operation=='resize': image=image.resize((a['width'],a['height']))
-    elif operation=='crop': image=image.crop(a['box'])
-    elif operation=='rotate': image=image.rotate(a.get('angle',0),expand=True)
+    if image.width*image.height > 40_000_000: raise ValueError('Choose an image under 40 megapixels')
+    if operation=='resize':
+        if a['width']*a['height'] > 40_000_000: raise ValueError('Choose an output under 40 megapixels')
+        image=image.resize((a['width'],a['height']))
+    elif operation=='crop':
+        x1,y1,x2,y2=a['box']
+        if not (0 <= x1 < x2 <= image.width and 0 <= y1 < y2 <= image.height): raise ValueError('Set a crop box within the image')
+        image=image.crop(a['box'])
+    elif operation=='rotate':
+        from math import sin,cos,radians,ceil
+        angle=radians(a.get('angle',0))
+        width=ceil(abs(image.width*cos(angle))+abs(image.height*sin(angle)))
+        height=ceil(abs(image.width*sin(angle))+abs(image.height*cos(angle)))
+        if width*height > 40_000_000: raise ValueError('The rotated bounds exceed 40 megapixels')
+        image=image.rotate(a.get('angle',0),expand=True)
     fmt=a.get('format','png');p=output('image-'+uuid.uuid4().hex[:8],fmt)
     if fmt=='jpeg': image=image.convert('RGB')
-    image.save(p);Image.open(p).verify();result={'files':[record(p,'image/'+fmt)]}
+    image.save(p);Image.open(p).verify();result={'files':[record(p,'image/'+fmt)],'dimensions':{'width':image.width,'height':image.height},'format':fmt}
 else: raise ValueError('Unknown document operation')
 print(json.dumps(result,default=str))

@@ -6,9 +6,10 @@ import {publicAddress} from '../search/provider.ts';
 
 /** Resolve and pin the actual socket destination, rather than trusting a preflight DNS check. */
 export class BrowserEgress {
+ constructor(private allowHost?:(hostname:string)=>boolean){}
  private server?:Server;private sockets=new Set<Socket>();private password=randomBytes(32).toString('hex');
  private authorized(request:IncomingMessage){const expected='Basic '+Buffer.from('openclaude:'+this.password).toString('base64'),supplied=String(request.headers['proxy-authorization']??'');return Buffer.byteLength(supplied)===Buffer.byteLength(expected)&&timingSafeEqual(Buffer.from(supplied),Buffer.from(expected));}
- private async destination(host:string,port:number){if(!Number.isSafeInteger(port)||port<1||port>65535)throw new Error('Invalid browser proxy port');const addresses=await lookup(host.replace(/^\[|\]$/g,''),{all:true});if(!addresses.length||addresses.some(item=>!publicAddress(item.address)))throw new Error('Private network targets are blocked');return addresses[0];}
+ private async destination(host:string,port:number){if(this.allowHost&&!this.allowHost(host))throw new Error('Host is outside the selected source policy');if(!Number.isSafeInteger(port)||port<1||port>65535)throw new Error('Invalid browser proxy port');const addresses=await lookup(host.replace(/^\[|\]$/g,''),{all:true});if(!addresses.length||addresses.some(item=>!publicAddress(item.address)))throw new Error('Private network targets are blocked');return addresses[0];}
  async start(){if(this.server)throw new Error('Browser proxy already started');const server=createServer(async(request,response)=>{
   if(!this.authorized(request)){response.writeHead(407,{'Proxy-Authenticate':'Basic realm="Horizon browser"'});response.end();return;}
   try{const url=new URL(request.url??'');if(url.protocol!=='http:'||url.username||url.password)throw new Error('Invalid proxy URL');const destination=await this.destination(url.hostname,Number(url.port||80));const headers:Record<string,string|string[]|undefined>={...request.headers,host:url.host};delete headers['proxy-authorization'];delete headers['proxy-connection'];

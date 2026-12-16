@@ -1,0 +1,221 @@
+.app-main {
+  --conversation-inset: clamp(18px, 4vw, 34px);
+}
+
+.app-main > .chat-scroll { scrollbar-gutter: stable both-edges; }
+
+.messages.conversation-transcript,
+.app-main > .chat-composer {
+  box-sizing: border-box;
+  max-width: var(--transcript-width);
+  padding-inline: var(--conversation-inset);
+}
+
+.messages.conversation-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-block: 28px 24px;
+}
+
+.conversation-transcript .message-turn,
+.conversation-transcript .message {
+  min-width: 0;
+  margin: 0;
+}
+
+.conversation-transcript .user-message > .markdown {
+  max-width: min(85%, 46ch);
+  padding: 11px 15px;
+  border-radius: 20px 20px 9px 20px;
+  background: color-mix(in srgb, var(--surface-2) 73%, var(--main));
+  color: var(--text);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.conversation-transcript .user-message > .markdown p + p { margin-top: .65em; }
+.conversation-transcript .assistant-message .response-phase > .markdown {
+  font-size: clamp(15px, 1.6vw, 16px);
+  line-height: 1.72;
+  color: var(--text);
+}
+
+.conversation-transcript .assistant-message .response-phase > .markdown :is(h1,h2,h3,h4) {
+  margin-block: 1.15em .45em;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.conversation-transcript .assistant-message .response-phase > .markdown h1 { font-size: 1.55em; }
+.conversation-transcript .assistant-message .response-phase > .markdown h2 { font-size: 1.3em; }
+.conversation-transcript .assistant-message .response-phase > .markdown h3 { font-size: 1.12em; }
+.conversation-transcript .assistant-message .response-phase > .markdown p { margin-bottom: .9em; }
+.conversation-transcript .assistant-message .response-phase > .markdown :is(ul,ol) { padding-inline-start: 1.4em; }
+.conversation-transcript .assistant-message .response-phase > .markdown li { margin-block: .32em; }
+.conversation-transcript .assistant-message .response-phase > .markdown hr {
+  margin-block: 1.35em;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.conversation-transcript .response-phase > .markdown > :first-child { margin-top: 0; }
+.conversation-transcript .response-phase > .markdown > :last-child { margin-bottom: 0; }
+.conversation-transcript .response-phase > .markdown :is(p, ul, ol, blockquote) { max-inline-size: 74ch; }
+.conversation-transcript .response-phase > .markdown blockquote {
+  margin-inline: 0;
+  padding: 8px 13px;
+  border-left: 2px solid var(--line);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--surface-2) 36%, var(--main));
+}
+.conversation-transcript .response-phase > .markdown .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.conversation-transcript .response-phase > .markdown table { margin: 0; }
+.conversation-transcript .response-phase > .markdown th {
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--main));
+}
+.conversation-transcript .response-phase > .markdown .code-block,
+.conversation-transcript .chat-artifact-card { border-radius: 14px; }
+.conversation-transcript .message-attachments > .message-image-attachment {
+  display: block;
+  padding: 0;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.message-image-attachment img,
+.generated-image-preview img {
+  display: block;
+  width: min(100%,240px);
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.generated-image-card { flex-wrap: wrap; }
+.generated-image-preview {
+  flex: 0 0 100%;
+  padding: 0;
+  border-radius: 12px;
+  text-align: left;
+}
+.conversation-transcript .message-interruption { margin: 8px 0; color: var(--muted); font: 400 13px/1.6 var(--sans); }
+.conversation-transcript .assistant-message .response-phase + .life-timeline { margin-top: 12px; }
+.conversation-transcript .assistant-message .response-phase.response-preamble > .markdown {
+  color: var(--muted);
+  font: 400 14px/1.65 var(--sans);
+}
+.conversation-transcript .assistant-message .response-phase:not(:has(> :not(:empty))),
+.conversation-transcript .assistant-message .chat-artifacts:empty { display: none; }
+.conversation-transcript .assistant-message .response-phase > .chat-artifacts { margin: 12px 0 0; }
+
+.conversation-transcript .assistant-message .response-writing > .markdown { animation: none; }
+.conversation-transcript .assistant-message .response-writing > .markdown > :last-child::after { content: none; }
+.conversation-transcript .assistant-message .response-writing > .markdown > :is(p,h1,h2,h3):last-child::after,
+.conversation-transcript .assistant-message .response-writing > .markdown > :is(ol,ul):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: .36em;
+  height: .36em;
+  margin-inline-start: .42em;
+  vertical-align: .16em;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: response-writing-pulse 1.45s ease-in-out infinite;
+}
+@keyframes response-writing-pulse { 0%, 100% { opacity: .85; } 50% { opacity: .36; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation-transcript .assistant-message .response-writing > .markdown :last-child::after { animation: none; }
+}
+:root[data-motion="reduced"] .conversation-transcript .assistant-message .response-writing > .markdown :last-child::after { animation: none; }
+
+.conversation-transcript .message-actions { gap: 4px; margin-top: 8px; }
+.conversation-transcript .message-actions button { width: 30px; height: 30px; border-radius: 7px; }
+.conversation-transcript .user-message .message-actions { margin-top: 2px; }
+.conversation-transcript .user-message .message-actions button { height: 25px; }
+.conversation-transcript .assistant-message .message-actions { opacity: .68; }
+.conversation-transcript .message-turn:last-child .message-actions,
+.conversation-transcript .message:hover .message-actions,
+.conversation-transcript .message:focus-within .message-actions { opacity: 1; }
+
+.app-main > .chat-composer {
+  position: relative;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.chat-composer .conversation-composer > .composer {
+  border-radius: 22px !important;
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--surface) 88%, var(--main));
+  box-shadow: 0 5px 20px color-mix(in srgb, var(--text) 6%, transparent) !important;
+  transition: background .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+
+.chat-composer .conversation-composer > .composer:focus-within {
+  border-color: transparent !important;
+  background: var(--surface);
+  outline: none !important;
+}
+
+.chat-composer .conversation-composer .composer textarea {
+  min-height: 45px;
+  padding: 12px 13px 4px;
+  line-height: 1.5;
+}
+
+.chat-composer .conversation-composer .composer-bottom {
+  gap: 8px;
+  padding: 3px 9px 8px;
+}
+
+.chat-composer .conversation-composer .composer-bottom .icon-button { width: 30px; height: 30px; border-radius: 8px; }
+.chat-composer .conversation-composer .model-trigger { min-height: 30px; border-radius: 10px; }
+.chat-composer .conversation-composer .model-trigger > .model-name-badge {
+  background: color-mix(in srgb, var(--surface-2) 44%, var(--surface));
+  border-color: transparent;
+  color: var(--text);
+}
+.chat-composer .conversation-composer .model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-composer .conversation-composer .send-button { border-radius: 12px; }
+.chat-jump-latest {
+  position: absolute;
+  z-index: 3;
+  top: -39px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 4px 9px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--main);
+  color: var(--text);
+  font: 500 12px/1.4 var(--sans);
+}
+.chat-jump-latest:hover { background: var(--hover); }
+
+@media (max-width: 600px) {
+  .messages.conversation-transcript { gap: 17px; padding-block: 19px; }
+  .conversation-transcript .user-message > .markdown { max-width: 93%; }
+  .chat-composer .conversation-composer .composer-bottom { gap: 4px; padding-inline: 7px; }
+  .chat-composer .conversation-composer .composer-bottom .icon-button { width: 28px; height: 29px; }
+}
+@container (max-width: 440px) {
+  .conversation-composer .composer-bottom .model-picker { max-width: 174px; }
+}
+@container (max-width: 335px) {
+  .conversation-composer .model-name-badge .model-mode-label { display: none; }
+}
+@media (hover: none) {
+  .conversation-transcript .message .message-actions { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer .conversation-composer > .composer { transition: none; }
+}
+:root[data-motion="reduced"] .chat-composer .conversation-composer > .composer { transition: none; }

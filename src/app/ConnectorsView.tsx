@@ -2,10 +2,16 @@ import {SettingsDialog} from '../settings/SettingsDialog';
 import {useState,useEffect} from 'react';
 import {Plug,Plus,Trash2,ExternalLink,Pencil,Loader2} from 'lucide-react';
 import {openExternal} from '#desktop-ui';
+import {isDesktopEdition} from '../platform/edition';
 import {api} from './api';
 import {HttpConnectionsView} from './HttpConnectionsView';
 export async function openConnectorAuthorization(url:string){
  const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid authorization URL');
+ if(!isDesktopEdition){
+  const win=window.open(parsed.href,'_blank','noopener,noreferrer');
+  if(!win)window.location.assign(parsed.href);
+  return;
+ }
  await openExternal(url);
 }
 const labels:Record<string,string>={disconnected:'Not connected',connecting:'Connecting…',authorization_required:'Authorization required',connected:'Connected',error:'Connection failed'};

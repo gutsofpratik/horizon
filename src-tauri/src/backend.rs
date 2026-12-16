@@ -3,6 +3,9 @@ use std::{fs::{self,OpenOptions},io::{Read,Write},net::{TcpStream,SocketAddr},pa
 
 pub struct Backend { child: Mutex<Option<Child>>,token:String,#[cfg(windows)]_job:Option<super::process_job::Job> }
 
+const STARTUP_WAIT: Duration=Duration::from_secs(30);
+const WINDOWS_PACKAGED_STARTUP_WAIT: Duration=Duration::from_secs(75);
+
 fn ready_at(address:SocketAddr)->bool {
     let Ok(mut stream)=TcpStream::connect_timeout(&address,Duration::from_millis(400)) else{return false};
     let _=stream.set_read_timeout(Some(Duration::from_millis(600)));
@@ -67,28 +70,54 @@ impl Backend {
         let packaged=root.join("server.mjs").is_file();
         let (registry,profiles_root,legacy_data)=profile_storage(&root,packaged)?;
         let data_directory=active_profile_data(&registry,&profiles_root,&legacy_data)?;
-        if ready_at(address){return Err("Horizon Desktop already owns this local backend. Return to its existing window, or fully quit it before starting another instance.".into());}
-        let token=format!("{}{}",uuid::Uuid::new_v4().simple(),uuid::Uuid::new_v4().simple());let mut backend=Self{child:Mutex::new(None),token,#[cfg(windows)]_job:None};
-        if TcpStream::connect_timeout(&address,Duration::from_millis(200)).is_ok(){return Err("Port 3001 is occupied by a different service. Horizon did not stop or replace it.".into());}
         let executable=node(&root)?;
-        let logs=data_directory.clone();fs::create_dir_all(&logs).map_err(|e|e.to_string())?;
-        let stdout=OpenOptions::new().create(true).append(true).open(logs.join("desktop-backend.log")).map_err(|e|e.to_string())?;
-        let stderr=OpenOptions::new().create(true).append(true).open(logs.join("desktop-backend.err.log")).map_err(|e|e.to_string())?;
-        let mut command=Command::new(executable);
-        if packaged{command.arg(root.join("server.mjs")).env("OPENCLAUDE_BUNDLED_PYTHON",root.join("python")).env("OPENCLAUDE_PYTHON",root.join(if cfg!(windows){"python/python.exe"}else{"python/bin/python3"}));}else{command.arg(root.join("node_modules/tsx/dist/cli.mjs")).arg(root.join("server/desktop.ts"));}
-        command.current_dir(&root).env("OPENCLAUDE_DATA_DIR",&data_directory).env("HORIZON_PROFILE_REGISTRY",&registry).env("HORIZON_PROFILES_ROOT",&profiles_root).env("PORT","3001").env("OPENCLAUDE_DESKTOP_OWNED","1").env("OPENCLAUDE_HOST_TOKEN",&backend.token).stdin(Stdio::null()).stdout(stdout).stderr(stderr);
-        #[cfg(windows)]{use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
-        #[cfg(unix)]{use std::os::unix::process::CommandExt;command.process_group(0);}
-        let mut child=command.spawn().map_err(|error|format!("Could not start Horizon backend: {error}"))?;
-        #[cfg(windows)]{let job=match super::process_job::Job::new().and_then(|job|{job.assign(&child)?;Ok(job)}){Ok(job)=>job,Err(error)=>{let _=child.kill();let _=child.wait();return Err(format!("Backend process containment failed: {error}"));}};backend._job=Some(job);}
-        *backend.child.lock().unwrap()=Some(child);
-        let deadline=Instant::now()+Duration::from_secs(30);
-        while Instant::now()<deadline {
-            if let Some(status)=backend.child.lock().unwrap().as_mut().unwrap().try_wait().map_err(|e|e.to_string())?{return Err(format!("Horizon backend exited ({status}). Details: {}",logs.join("desktop-backend.err.log").display()));}
-            if ready_at(address){return Ok(backend);}
+        let windows_package=cfg!(windows)&&packaged;
+        let wait=if windows_package{WINDOWS_PACKAGED_STARTUP_WAIT}else{STARTUP_WAIT};
+        let attempts=if windows_package{2}else{1};
+        let logs=data_directory.clone();
+        fs::create_dir_all(&logs).map_err(|e|e.to_string())?;
+        let error_log=logs.join("desktop-backend.err.log");
+        for attempt in 1..=attempts {
+            if ready_at(address){return Err("Horizon Desktop already owns this local backend. Return to its existing window, or fully quit it before starting another instance.".into());}
+            let token=format!("{}{}",uuid::Uuid::new_v4().simple(),uuid::Uuid::new_v4().simple());let mut backend=Self{child:Mutex::new(None),token,#[cfg(windows)]_job:None};
+            if TcpStream::connect_timeout(&address,Duration::from_millis(200)).is_ok(){return Err("Port 3001 is occupied by a different service. Horizon did not stop or replace it.".into());}
+            let stdout=OpenOptions::new().create(true).append(true).open(logs.join("desktop-backend.log")).map_err(|e|e.to_string())?;
+            let mut stderr=OpenOptions::new().create(true).append(true).open(&error_log).map_err(|e|e.to_string())?;
+            let _=writeln!(stderr,"[desktop startup] Backend attempt {attempt}/{attempts}; waiting up to {} seconds",wait.as_secs());
+            let mut command=Command::new(&executable);
+            if packaged{command.arg(root.join("server.mjs")).env("OPENCLAUDE_BUNDLED_PYTHON",root.join("python")).env("OPENCLAUDE_PYTHON",root.join(if cfg!(windows){"python/python.exe"}else{"python/bin/python3"}));}else{command.arg(root.join("node_modules/tsx/dist/cli.mjs")).arg(root.join("server/desktop.ts"));}
+            command.current_dir(&root).env("OPENCLAUDE_DATA_DIR",&data_directory).env("HORIZON_PROFILE_REGISTRY",&registry).env("HORIZON_PROFILES_ROOT",&profiles_root).env("PORT","3001").env("OPENCLAUDE_DESKTOP_OWNED","1").env("OPENCLAUDE_HOST_TOKEN",&backend.token).stdin(Stdio::null()).stdout(stdout).stderr(stderr);
+            #[cfg(windows)]{use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
+            #[cfg(unix)]{use std::os::unix::process::CommandExt;command.process_group(0);}
+            let mut child=command.spawn().map_err(|error|format!("Could not start Horizon backend: {error}"))?;
+            #[cfg(windows)]{let job=match super::process_job::Job::new().and_then(|job|{job.assign(&child)?;Ok(job)}){Ok(job)=>job,Err(error)=>{let _=child.kill();let _=child.wait();return Err(format!("Backend process containment failed: {error}"));}};backend._job=Some(job);}
+            *backend.child.lock().unwrap()=Some(child);
+            match backend.wait_for_ready(address,wait) {
+                Ok(true)=>return Ok(backend),
+                Err(error)=>return Err(format!("{error}. Details: {}",error_log.display())),
+                Ok(false)=>{
+                    if let Ok(mut log)=OpenOptions::new().append(true).open(&error_log){
+                        let _=writeln!(log,"[desktop startup] Backend attempt {attempt}/{attempts} exceeded {} seconds",wait.as_secs());
+                    }
+                    // Release the process tree before another backend opens the profile.
+                    backend.stop();
+                    #[cfg(windows)]
+                    drop(backend._job.take());
+                }
+            }
+        }
+        Err(format!("Horizon backend did not become ready after {attempts} attempt(s). Details: {}",error_log.display()))
+    }
+    fn wait_for_ready(&self,address:SocketAddr,wait:Duration)->Result<bool,String>{
+        let deadline=Instant::now()+wait;
+        loop {
+            if let Some(status)=self.child.lock().unwrap().as_mut().unwrap().try_wait().map_err(|error|error.to_string())?{
+                return Err(format!("Horizon backend exited ({status})"));
+            }
+            if ready_at(address){return Ok(true);}
+            if Instant::now()>=deadline{return Ok(false);}
             std::thread::sleep(Duration::from_millis(150));
         }
-        Err(format!("Horizon backend did not become ready. Details: {}",logs.join("desktop-backend.err.log").display()))
     }
     pub fn credential(&self)->String{self.token.clone()}
     pub fn stop(&self){

@@ -6,6 +6,7 @@ import {GoalService,goalInput,goalPatch} from './service.ts';
 export function registerGoalRoutes(app:FastifyInstance,context:AppContext){
  const goals=new GoalService(context);context.ephemeral.set('goals',goals);
  app.addHook('onReady',async()=>goals.startPolling());app.addHook('onClose',async()=>goals.close());
+ app.get('/api/workspace/goals',async()=>({goals:goals.dashboard()}));
  app.get('/api/conversations/:id/goals',async(request:any)=>({goals:goals.list(request.params.id),requiresRunningApp:true}));
  app.get('/api/conversations/:id/goals/:goal',async(request:any)=>goals.read(request.params.id,request.params.goal));
  app.post('/api/conversations/:id/goals',async(request:any)=>goals.create(request.params.id,goalInput.parse(request.body),requestEdition(request)));

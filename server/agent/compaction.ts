@@ -24,11 +24,62 @@ export function compactPartition(messages:any[],activeGeneration=false){
  if(cut===0)cut=lastUser;
  return {older:body.slice(0,cut),recent:body.slice(cut),boundaryOffset:cut-1};
 }
+function compactSummarySnippet(value:unknown,max=1600){
+ const text=typeof value==='string'?value:JSON.stringify(value??'');
+ if(text.length<=max)return text;
+ const head=Math.floor(max*.65),tail=Math.floor(max*.25);
+ return `${text.slice(0,head)}\n[... truncated ${text.length-head-tail} chars for compaction ...]\n${text.slice(-tail)}`;
+}
+function formatCompactionMessages(older:any[]){
+ return older.filter(message=>message.role!=='system').map(message=>{
+  const header=message.role==='tool'?`[TOOL ${message.tool_name??message.tool_call_id??'result'}]`:`[${String(message.role??'message').toUpperCase()}]`;
+  const parts:string[]=[];
+  if(message.content)parts.push(compactSummarySnippet(message.content,1600));
+  if(Array.isArray(message.tool_calls)&&message.tool_calls.length){
+   parts.push('Calls: '+message.tool_calls.map((call:any)=>`${call.function?.name??call.name??'tool'}(${compactSummarySnippet(call.function?.arguments??call.arguments??{},400)})`).join('; '));
+  }
+  return `${header}\n${parts.join('\n')}`;
+ }).filter(Boolean).join('\n\n');
+}
 export async function summarizeContext(older:any[],context:number,summarize:(source:string,limit:number)=>Promise<string>){
- const limit=Math.max(128,Math.min(1536,Math.floor(context*.12)));
- const chunkSize=Math.max(128,Math.floor((context*.35-limit)*3));
- // Structured roles and observed tool arguments/results are source data only.
- const source=JSON.stringify(older.filter(message=>message.role!=='system').map(({role,content,tool_calls,tool_call_id,tool_name})=>({role,content,tool_calls,tool_call_id,tool_name})));
- let summary='';for(let offset=0;offset<source.length;offset+=chunkSize){summary=await summarize(JSON.stringify({previous_summary:summary,source_fragment:source.slice(offset,offset+chunkSize),more_fragments:offset+chunkSize<source.length}),limit);if(!summary.trim())throw new Error('Context compaction returned an empty summary; original messages were retained.');}
+ const limit=Math.max(128,Math.min(1024,Math.floor(context*.08)));
+ const chunkSize=Math.max(256,Math.floor(Math.max(512,context*.25-limit)*2.2));
+ const source=formatCompactionMessages(older);
+ if(!source)return 'No earlier conversation details.';
+ let summary='';
+ for(let offset=0;offset<source.length;offset+=chunkSize){
+  const fragment=source.slice(offset,offset+chunkSize);
+  const prompt=(summary?`Previous summary:\n${summary}\n\n`:'')+`Conversation fragment${offset+chunkSize<source.length?' (more fragments follow)':''}:\n${fragment}`;
+  summary=await summarize(prompt,limit);
+  if(!summary.trim())throw new Error('Context compaction returned an empty summary; original messages were retained.');
+ }
  return summary;
+}
+
+export function extractiveCompactionSummary(older:any[],maxChars=2400){
+ const lines:string[]=[];
+ for(const message of older){
+  if(message.role==='system')continue;
+  const text=String(message.content??'').trim();
+  if(!text&&!message.tool_calls?.length)continue;
+  if(message.role==='user'){
+   lines.push('User: '+compactSummarySnippet(text,320));
+  }else if(message.role==='assistant'){
+   if(text)lines.push('Assistant: '+compactSummarySnippet(text,320));
+   if(Array.isArray(message.tool_calls)&&message.tool_calls.length){
+    lines.push('Tools called: '+message.tool_calls.map((c:any)=>c.function?.name??c.name??'tool').join(', '));
+   }
+  }else if(message.role==='tool'){
+   lines.push(`Tool ${message.tool_name??'result'}: ${compactSummarySnippet(text,220)}`);
+  }
+ }
+ if(!lines.length)return 'Earlier conversation turns compacted.';
+ const kept:string[]=[];let total=0;
+ for(let i=lines.length-1;i>=0;i--){
+  const line=lines[i];
+  if(total+line.length+1>maxChars&&kept.length)break;
+  kept.unshift(line);
+  total+=line.length+1;
+ }
+ return 'Compacted conversation highlights:\n'+kept.join('\n');
 }

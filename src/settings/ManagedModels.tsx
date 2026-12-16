@@ -1,3 +1,5 @@
+import {ModelStorage} from './ModelStorage';
+import {SettingsDialog} from './SettingsDialog';
 import {ModelSettingsDialog} from './ModelSettingsDialog';
 import {useEffect,useState} from 'react';
 import {ModelDefaults} from './ModelDefaults';
@@ -5,6 +7,7 @@ import {FolderOpen,Download,Settings2,Trash2} from 'lucide-react';
 import {pickModelPath} from '../platform/model-picker';import {api} from '../app/api';
 export function ManagedModels({settings,onChange,onRefresh,onError}:any){
  const [library,setLibrary]=useState<any>({models:[],status:'idle'}),[runtime,setRuntime]=useState<any>(null),[busy,setBusy]=useState(''),[editing,setEditing]=useState<any>(null),[format,setFormat]=useState('gguf'),[path,setPath]=useState('');
+ const [relink,setRelink]=useState<{model:any;path:string}>(),[relinkError,setRelinkError]=useState('');
  const [defaultsOpen,setDefaultsOpen]=useState(false);
  const [ollama,setOllama]=useState<any[]|null>(null);const [modelError,setModelError]=useState('');
  const refresh=async()=>{const [models,engines]=await Promise.all([api('/model-library'),api('/model-library/runtime')]);setLibrary(models);setRuntime(engines);};
@@ -26,8 +29,32 @@ export function ManagedModels({settings,onChange,onRefresh,onError}:any){
   {library.error&&<p className="danger">{library.error}</p>}
   {!library.models.length&&<div className="model-empty">Download a model from Model library or choose a local file.</div>}
   {library.models.map((model:any)=><div className="managed-model-row" key={model.id}><div><strong>{model.name}</strong><small>{model.path.toLowerCase().endsWith('.gguf')?'GGUF · llama.cpp':model.configuration?.engine==='mlx'?'MLX':'Safetensors'} · {library.loaded?.modelId===model.id?'Loaded · '+library.loaded.configuration.contextTokens.toLocaleString()+' context':model.configuration?.contextTokens?model.configuration.contextTokens.toLocaleString()+' context':'Model defaults'}</small></div>
+   <button type="button" className="icon-button" disabled={!!busy} aria-label={'Locate '+model.name} title="Locate moved model" onClick={()=>{setRelinkError('');setRelink({model,path:''});}}><FolderOpen size={15}/></button>
    <button className="icon-button" aria-label={'Settings for '+model.name} onClick={()=>{setModelError('');setEditing({...model,configuration:{...model.configuration}});}}><Settings2 size={16}/></button>
    <button className="icon-button" disabled={!!busy} aria-label={'Remove '+model.name} onClick={()=>action('Removing',()=>api('/model-library/'+model.id,{method:'DELETE'}))}><Trash2 size={15}/></button></div>)}
+  <ModelStorage revision={library.models} onChange={()=>{void refresh().catch(error=>onError(error.message));onRefresh();}}/>
+  {relink&&<SettingsDialog title={'Locate '+relink.model.name} onClose={()=>{if(!busy)setRelink(undefined);}}>
+   <form className="settings-edit-form" onSubmit={async event=>{
+    event.preventDefault();
+    if(!relink.path.trim()||busy)return;
+    setBusy('Checking model path');setRelinkError('');
+    try{
+     await api('/model-library/'+encodeURIComponent(relink.model.id)+'/path',{method:'PATCH',body:JSON.stringify({path:relink.path,expectedPath:relink.model.path})});
+     setRelink(undefined);
+     await refresh();onRefresh();
+    }catch(error){setRelinkError((error as Error).message);}
+    finally{setBusy('');}
+   }}>
+    <label>New model path<input autoFocus required value={relink.path} onChange={event=>setRelink({...relink,path:event.target.value})}/></label>
+    <p className="form-note">Current location · {relink.model.path}</p>
+    <button type="button" className="secondary-button" disabled={!!busy} onClick={async()=>{
+     try{const path=await pickModelPath(/\.gguf$/i.test(relink.model.path)?'gguf':'safetensors',relink.path);if(path)setRelink({...relink,path});}
+     catch(error){setRelinkError((error as Error).message);}
+    }}><FolderOpen size={14}/>Browse</button>
+    {relinkError&&<p className="message-error" role="alert">{relinkError}</p>}
+    <div className="dialog-actions"><button type="button" className="secondary-button" disabled={!!busy} onClick={()=>setRelink(undefined)}>Cancel</button><button className="primary-button" disabled={!!busy||!relink.path.trim()}>{busy?'Checking…':'Save location'}</button></div>
+   </form>
+  </SettingsDialog>}
   {editing&&<ModelSettingsDialog name={editing.name} onClose={()=>{if(!busy)setEditing(null);}}>{busy&&<p role="status">Saving and applying model settings…</p>}{modelError&&<p className="danger" role="alert">{modelError}</p>}<p className="form-note">The total context window is shared by the conversation, instructions, tools and generated response. Changes apply automatically with your next prompt.</p>{editing.warnings?.map((warning:string)=><p className="form-note" key={warning}>{warning==='Projector, draft and adapter layers are preserved but are not enabled by this inference runtime.'?'Imported projectors load automatically when compatible. Draft and adapter layers remain preserved but inactive.':warning}</p>)}
    <label>Inference engine<select aria-label="Inference engine" value={editing.configuration.engine??'auto'} onChange={event=>editField('engine',event.target.value)}><option value="auto">Automatic</option><option value="llama.cpp" disabled={!editing.path.toLowerCase().endsWith('.gguf')}>llama.cpp · GGUF</option><option value="mlx" disabled={!runtime?.engines?.find((engine:any)=>engine.id==='mlx')?.supported||editing.path.toLowerCase().endsWith('.gguf')}>MLX · Apple Silicon</option><option value="transformers" disabled={editing.path.toLowerCase().endsWith('.gguf')}>Transformers · Safetensors</option></select></label>
    {editing.path.toLowerCase().endsWith('.gguf')&&<label>llama.cpp runtime<select aria-label="llama.cpp runtime" value={editing.configuration.runtimeVariant??'stock'} onChange={event=>editField('runtimeVariant',event.target.value)}><option value="stock">Standard</option><option value="prism">Prism · Bonsai PTQ1 / PQ2 (requires installed runtime)</option></select></label>}

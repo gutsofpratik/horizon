@@ -6,9 +6,9 @@ class WorkspaceHistory:
     def __init__(self,limit=1024*1024):self.limit=limit;self.entries=OrderedDict();self.latest=OrderedDict();self.size=0;self.lock=threading.Lock()
     def clear(self):
         with self.lock:self.entries.clear();self.latest.clear();self.size=0
-    def apply(self,messages,workspace,scope):
-        with self.lock:return self._apply(messages,workspace,scope)
-    def _apply(self,messages,workspace,scope):
+    def apply(self,messages,workspace,scope,record=True):
+        with self.lock:return self._apply(messages,workspace,scope,record)
+    def _apply(self,messages,workspace,scope,record):
         users=[index for index,message in enumerate(messages) if message['role']=='user']
         if not users:return messages
         history_complete=True
@@ -25,7 +25,7 @@ class WorkspaceHistory:
                 context='\n\n'.join(section for section in workspace.split('\n\n') if section not in old_sections)
                 entry={'full':workspace,'rendered':context,'baseline':baseline,'size':len(workspace)+len(context)+len(baseline)}
             if context is None:continue
-            if scope and index==users[-1] and entry['size']<=self.limit:
+            if record and scope and index==users[-1] and entry['size']<=self.limit:
                 previous=self.entries.pop(key,None)
                 if previous is not None:self.size-=previous['size']
                 self.entries[key]=entry;self.size+=entry['size'];self.latest[scope]=(key,workspace)

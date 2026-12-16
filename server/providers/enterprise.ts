@@ -1,3 +1,4 @@
+import {anthropicAdaptiveThinking} from './effort-levels.ts';
 import {reasoningOptions,omitSampling,selectedModelOptions,hasExplicitThinkingControl,isReasoningParameterError,type ProviderModelOptions} from './model-options.ts';
 import {BedrockRuntimeClient,ConverseStreamCommand,type ConverseStreamCommandInput} from '@aws-sdk/client-bedrock-runtime';
 import {fromNodeProviderChain} from '@aws-sdk/credential-providers';
@@ -19,7 +20,8 @@ export function bedrockBody(r:GenerateRequest,options?:ProviderModelOptions,prov
  const explicit=hasExplicitThinkingControl(options);
  const claudeDefault=!explicit&&allowProviderDefault&&provider&&/claude/i.test(r.model)?reasoningOptions(r,options,{id:provider.id,type:'anthropic'},true) as any:undefined;
  const extra=explicit?reasoningOptions(r,options):claudeDefault&&Object.keys(claudeDefault).length?claudeDefault:undefined;
- const thinkingActive=explicit?['anthropic-adaptive','anthropic-budget'].includes(options!.thinkingControl):Boolean(claudeDefault?.thinking&&claudeDefault.thinking.type!=='disabled');
+ const thinking=extra?.thinking;
+ const thinkingActive=thinking?thinking.type!=='disabled':anthropicAdaptiveThinking(r.model)?.defaultOn??false;
  return {...(extra?{additionalModelRequestFields:extra}:{}),modelId:r.model,messages,system:r.messages.filter(m=>m.role==='system').map(m=>({text:String(m.content??'')})),inferenceConfig:{...(r.maxTokens!==undefined?{maxTokens:r.maxTokens}:{}),...(!omitSampling(options,r,provider,allowProviderDefault)&&r.temperature!==undefined?{temperature:r.temperature}:{})},...(r.tools?.length?{toolConfig:{tools:r.tools.map(t=>({toolSpec:{name:t.function.name,description:t.function.description,inputSchema:{json:t.function.parameters}}})),toolChoice:r.toolChoice==='required'&&!thinkingActive?{any:{}}:{auto:{}}}}:{})};
 }
 export async function* bedrockEvents(records:AsyncIterable<any>):AsyncGenerator<any>{
@@ -48,7 +50,10 @@ export async function* generateBedrock(provider:Provider,r:GenerateRequest,signa
    const message=(error as Error)?.message??'';
    if(!hasExplicitThinkingControl(options)&&isReasoningParameterError(400,message)){
     const fallback=bedrockBody(r,options,provider,false) as ConverseStreamCommandInput;
-    if(JSON.stringify(fallback)!==JSON.stringify(first))response=await client.send(new ConverseStreamCommand(fallback),{abortSignal:signal});
+    if(JSON.stringify(fallback)!==JSON.stringify(first)){
+     response=await client.send(new ConverseStreamCommand(fallback),{abortSignal:signal});
+     if(r.thinking===true||r.reasoningEffort!==undefined)yield {type:'reasoning_fallback'};
+    }
     else throw error;
    }else throw error;
   }

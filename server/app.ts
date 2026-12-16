@@ -14,6 +14,15 @@ import {FileRevisions} from './files/revisions.ts';
 import {OfficeRuntime} from './runtime/office.ts';
 import {registerEngineRoutes} from './engine/routes.ts';
 import {registerConversationSkillRoutes,validateConversationSkillConfiguration} from './skills/conversation-bindings.ts';
+import {registerConversationTrash} from './storage/trash.ts';
+import {registerApprovalHistory} from './tools/approvals.ts';
+import {registerModelUsage} from './models/usage.ts';
+import {registerPromptLibrary} from './storage/prompt-library.ts';
+import {registerProjectReferences} from './storage/project-references.ts';
+import {registerBrowserBookmarks} from './browser/bookmarks.ts';
+import {registerBranches} from './storage/branches.ts';
+import {registerConversationSearch} from './storage/conversation-search.ts';
+import {registerArtifactLibraryRoutes} from './artifacts/library.ts';
 import {registerMessagePageRoutes} from './storage/message-pages.ts';
 import {protectProvider,migrateProviderCredentials} from './providers/credentials.ts';
 import {validateProvider,publicProvider} from './providers/configuration.ts';
@@ -46,9 +55,10 @@ import {registerPluginRoutes} from './skills/plugins.ts';
 import {registerRepositoryRoutes} from './skills/repository.ts';
 import {registerScheduleRoutes} from './tools/schedules.ts';
 export interface AppContext {store:Store;dataDirectory:string;root:string;ephemeral:Map<string,any>;runtime?:SandboxManager;connectors?:ConnectorManager}
-export async function createApp(options:{dataDirectory:string;dbPath?:string;root?:string;desktopServices?:(app:FastifyInstance,context:AppContext)=>void}):Promise<FastifyInstance> {
+export async function createApp(options:{dataDirectory:string;dbPath?:string;root?:string;desktopServices?:(app:FastifyInstance,context:AppContext)=>void;startupPhase?:(phase:string)=>void}):Promise<FastifyInstance> {
   const app=Fastify({logger:false,bodyLimit:12*1024*1024});
   mkdirSync(options.dataDirectory,{recursive:true});
+  options.startupPhase?.('Opening and checking the workspace database');
   const store=new Store(options.dbPath??join(options.dataDirectory,'state.sqlite'));
   const context:AppContext={store,dataDirectory:options.dataDirectory,root:options.root??process.cwd(),ephemeral:new Map()};
   // Fastify closes hooks in reverse registration order; register the DB first
@@ -56,7 +66,9 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   app.addHook('onClose',async()=>store.close());
   const profiles=new ProfileRegistry(process.env.HORIZON_PROFILE_REGISTRY??join(options.dataDirectory,'horizon-profiles.json'),process.env.HORIZON_PROFILES_ROOT??join(options.dataDirectory,'profiles'),options.dataDirectory);
   context.ephemeral.set('profiles',profiles);
+  options.startupPhase?.('Recovering owned local processes');
   const supervisor=new ProcessSupervisor(join(options.dataDirectory,'processes','host'));await supervisor.recover();context.ephemeral.set('processSupervisor',supervisor);
+  options.startupPhase?.('Registering backend services');
   const access=registerHostAccess(app,context);
   app.decorate('context',context);
   const windowsDesktop=process.platform==='win32'&&!!options.desktopServices;
@@ -88,7 +100,7 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   await app.register(multipart,{limits:{fileSize:10*1024*1024,files:8}});
   if(!store.get('settings','main'))store.put('settings',{id:'main',theme:'light',userName:'',model:'',providerId:'',thinking:true,toolsEnabled:true,searchProvider:'auto',searchUrl:'http://127.0.0.1:8081',searchLanguage:'en',safeSearch:1});
   if(options.desktopServices)app.post('/api/native/connect',async(request:any)=>{const body=request.body;const endpoint=new URL(body.origin);if(endpoint.protocol!=='http:'||endpoint.hostname!=='127.0.0.1'||!/^\d+$/.test(endpoint.port)||typeof body.token!=='string'||!/^[a-f0-9]{64}$/.test(body.token))throw new Error('Invalid native bridge');const response=await fetch(endpoint.origin+'/status',{headers:{Authorization:'Bearer '+body.token},signal:AbortSignal.timeout(2000)});if(!response.ok)throw new Error('Native bridge authentication failed');const capabilities=await response.json();context.ephemeral.set('nativeBridge',{origin:endpoint.origin,token:body.token,terminal:!!capabilities.terminal,updated:Date.now()});return {connected:true};});
-  app.get('/api/health',async()=>({app:'Horizon',status:'ok',storage:'ready',version:'0.2.0',desktopOwned:process.env.OPENCLAUDE_DESKTOP_OWNED==='1'}));
+  app.get('/api/health',async()=>({app:'Horizon',status:'ok',storage:'ready',version:'2.0.0',desktopOwned:process.env.OPENCLAUDE_DESKTOP_OWNED==='1'}));
   options.desktopServices?.(app,context);
   context.ephemeral.set('triggers',new Triggers(context));
   registerWebhooks(app,context);registerHttpRoutes(app,context);registerNotificationRoutes(app,context);
@@ -102,11 +114,35 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   const buckets=new Set(['projects','conversations','artifacts','memories','plans','providers','settings','mcp']);
   const sanitize=(bucket:string,entity:any)=>bucket==='providers'?publicProvider(entity):bucket==='settings'?{...entity,searchApiKey:undefined,searchApiKeys:undefined,searchApiKeyProviders:Object.keys(entity.searchApiKeys??{}).filter(key=>entity.searchApiKeys[key])}:entity;
   const bucketOf=(request:any)=>{const bucket=request.params.bucket;if(!buckets.has(bucket))throw new Error('Unknown resource');return bucket;};
-  app.get('/api/entities/:bucket',async(request:any)=>{const bucket=bucketOf(request);const results=bucket==='mcp'?context.connectors!.list():request.query.q?store.search(bucket,String(request.query.q),request.query.summary==='true'):store.list(bucket,request.query.summary==='true');return results.map(entity=>sanitize(bucket,entity));});
-  app.get('/api/entities/:bucket/:id',async(request:any,reply)=>{const bucket=bucketOf(request);const entity=bucket==='mcp'?context.connectors!.list().find(item=>item.id===request.params.id):store.get(bucket,request.params.id)??(bucket==='conversations'&&context.ephemeral.get(request.params.id)?.incognito?context.ephemeral.get(request.params.id):undefined);if(!entity)return reply.code(404).send({error:'Not found'});return sanitize(bucket,entity);});
-  app.post('/api/entities/:bucket',async(request:any)=>{const bucket=bucketOf(request);const body=request.body as Record<string,any>;if(!body||typeof body!=='object'||Array.isArray(body))throw new Error('Expected an object');if(bucket==='mcp')return context.connectors!.save(body);const id=String(body.id??randomUUID());const privatePrevious=bucket==='conversations'?context.ephemeral.get(id):undefined;const previous=store.get(bucket,id)??privatePrevious??{};if(privatePrevious?.incognito&&Object.hasOwn(body,'incognito')&&body.incognito!==true)throw new Error('Private conversations cannot be converted to saved chats');const entity:Record<string,any>&{id:string}={...previous,...body,id};if(bucket==='settings')validateSettings(entity);if(bucket==='providers'){if((previous.baseUrl&&previous.baseUrl!==entity.baseUrl)||(previous.type&&previous.type!==entity.type)){if(!Object.hasOwn(body,'apiKey'))entity.apiKey='';if(!Object.hasOwn(body,'apiKeyEnv'))entity.apiKeyEnv='';}validateProvider(entity as any);Object.assign(entity,await protectProvider(context,entity as any,previous));}if(bucket==='conversations')Object.assign(entity,await validateConversationSkillConfiguration(context,entity));if(bucket==='conversations'&&entity.incognito){context.ephemeral.set(id,entity);return entity;}return sanitize(bucket,store.put(bucket,entity));});
-  app.delete('/api/entities/:bucket/:id',async(request:any)=>{const bucket=bucketOf(request);if(bucket==='mcp'){await context.connectors!.remove(request.params.id);return {ok:true};}store.delete(bucket,request.params.id);if(bucket==='conversations'&&context.ephemeral.get(request.params.id)?.incognito)context.ephemeral.delete(request.params.id);return {ok:true};});
-  migrateProviderCredentials(context);registerProviderRoutes(app,context);registerConversationSkillRoutes(app,context);registerMessagePageRoutes(app,context);
+  app.get('/api/entities/:bucket',async(request:any)=>{const bucket=bucketOf(request);const results=bucket==='mcp'?context.connectors!.list():request.query.q?store.search(bucket,String(request.query.q),request.query.summary==='true'):store.list(bucket,request.query.summary==='true');return results.filter(entity=>bucket!=='conversations'||!entity.trashedAt).map(entity=>sanitize(bucket,entity));});
+  app.get('/api/entities/:bucket/:id',async(request:any,reply)=>{const bucket=bucketOf(request);const entity=bucket==='mcp'?context.connectors!.list().find(item=>item.id===request.params.id):store.get(bucket,request.params.id)??(bucket==='conversations'&&context.ephemeral.get(request.params.id)?.incognito?context.ephemeral.get(request.params.id):undefined);if(!entity||bucket==='conversations'&&entity.trashedAt)return reply.code(404).send({error:'Not found'});return sanitize(bucket,entity);});
+  app.post('/api/entities/:bucket',async(request:any)=>{const bucket=bucketOf(request);const body=request.body as Record<string,any>;if(!body||typeof body!=='object'||Array.isArray(body))throw new Error('Expected an object');if(bucket==='mcp')return context.connectors!.save(body);const id=String(body.id??randomUUID());const privatePrevious=bucket==='conversations'?context.ephemeral.get(id):undefined;const previous=store.get(bucket,id)??privatePrevious??{};
+   if(bucket==='conversations'&&(previous.trashedAt||Object.hasOwn(body,'trashedAt')))throw new Error('Use the conversation Trash controls.');
+   if(bucket==='conversations'&&previous.id&&Object.keys(body).every(key=>['id','pinned','archived'].includes(key))){
+    const patch={...previous,id};
+    for(const key of ['pinned','archived']){
+     if(!Object.hasOwn(body,key))continue;
+     if(typeof body[key]!=='boolean')throw new Error('Conversation visibility flags must be true or false');
+     patch[key]=body[key];
+    }
+    if(patch.incognito){context.ephemeral.set(id,patch);return patch;}
+    return store.put(bucket,patch);
+   }
+   if(privatePrevious?.incognito&&Object.hasOwn(body,'incognito')&&body.incognito!==true)throw new Error('Private conversations cannot be converted to saved chats');const entity:Record<string,any>&{id:string}={...previous,...body,id};if(bucket==='settings')validateSettings(entity);
+   if(bucket==='projects'&&entity.memoryScope!==undefined&&!['profile','project'].includes(entity.memoryScope))throw new Error('Choose a valid project memory scope');
+   if(bucket==='memories'&&Object.hasOwn(body,'projectId')&&body.projectId!==null&&body.projectId!==undefined&&(typeof body.projectId!=='string'||!store.get('projects',body.projectId)))throw new Error('Choose a saved project or the profile-wide memory scope');if(bucket==='providers'){if((previous.baseUrl&&previous.baseUrl!==entity.baseUrl)||(previous.type&&previous.type!==entity.type)){if(!Object.hasOwn(body,'apiKey'))entity.apiKey='';if(!Object.hasOwn(body,'apiKeyEnv'))entity.apiKeyEnv='';}validateProvider(entity as any);Object.assign(entity,await protectProvider(context,entity as any,previous));}if(bucket==='conversations')Object.assign(entity,await validateConversationSkillConfiguration(context,entity));if(bucket==='conversations'&&entity.incognito){context.ephemeral.set(id,entity);return entity;}return sanitize(bucket,store.put(bucket,entity));});
+  app.delete('/api/entities/:bucket/:id',async(request:any)=>{const bucket=bucketOf(request);if(bucket==='mcp'){await context.connectors!.remove(request.params.id);return {ok:true};}
+   const id=request.params.id;
+   if(bucket==='conversations'){
+    const agent=context.ephemeral.get('agent');
+    const chat=agent?.conversation(id);
+    if(chat?.activeRunId)agent.cancel(chat.activeRunId);
+    if(context.ephemeral.get(id)?.incognito)context.ephemeral.delete(id);
+   }
+   store.delete(bucket,id);
+   return {ok:true};
+  });
+  migrateProviderCredentials(context);registerProviderRoutes(app,context);registerConversationSkillRoutes(app,context);registerMessagePageRoutes(app,context);registerBranches(app,context);registerBrowserBookmarks(app,context);registerProjectReferences(app,context);registerConversationSearch(app,context);registerPromptLibrary(app,context);registerModelUsage(app,context);registerApprovalHistory(app,context);registerConversationTrash(app,context);registerArtifactLibraryRoutes(app,context);
   const revisions=new FileRevisions(context);context.ephemeral.set('fileRevisions',revisions);app.addHook('onClose',async()=>{await revisions.close();});
   const tools=createTools(context);void revisions.start().catch(error=>context.ephemeral.set('fileRevisionError',String(error)));app.decorate('tools',tools);registerEngineRoutes(app,context,tools);registerConnectors(app,context,tools);registerAgentRoutes(app,context,tools);registerRemoteRoutes(app,context,tools);registerEnvironmentRoutes(app,context);registerAnnotationRoutes(app,context,tools);registerGoalRoutes(app,context);
   context.ephemeral.set('tools',tools);registerMigrations(app,context);registerUpdates(app,context);registerOnboarding(app,context);registerSpeechRoutes(app,context);registerProfileRoutes(app,context);registerTeams(app,context);registerAutomationWorkspace(app,context);registerChannels(app,context);

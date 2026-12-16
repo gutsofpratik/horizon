@@ -5,6 +5,9 @@ const pkg=JSON.parse(await readFile('package.json','utf8')),version=pkg.version;
 const target=resolve(process.env.CARGO_TARGET_DIR??'src-tauri/target','release');
 const archive=join('release',`Horizon-${version}-${process.platform}-${process.arch}.zip`);
 if((await stat(archive)).size<1000000)throw new Error('Portable archive is unexpectedly small');
+const harnessName=process.platform==='win32'?'horizon-harness.exe':'horizon-harness';
+const harness=resolve('.local/harness-target/release',harnessName);
+if(!execFileSync(harness,['--help'],{encoding:'utf8'}).includes('horizon-harness'))throw new Error('The bundled Rust harness did not start');
 if(process.platform==='linux'){
  const output=execFileSync('ldd',[join(target,'claude-local-desktop')],{encoding:'utf8'});
  if(output.includes('not found'))throw new Error('Missing Linux runtime library: '+output);

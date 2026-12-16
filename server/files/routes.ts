@@ -1,6 +1,12 @@
-import {requestEdition} from '../runtime/edition.ts';
-import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,writeFile,readFile,stat} from 'node:fs/promises';import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {registerFile,workspaceRoot,projectKey,publicFile} from '../tools/files.ts';import type {ToolRegistry} from '../tools/registry.ts';
+import {isGenOfficeDocument} from '../../packages/contracts/src/document-preview.ts';
+import {registerDocumentActions} from './document-actions.ts';
+import {desktopUsesNativeExecution,requestEdition} from '../runtime/edition.ts';
+import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,open,unlink,readFile,stat} from 'node:fs/promises';import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {safePath,workspaceRoot,projectKey,publicFile} from '../tools/files.ts';
+import {z} from 'zod';
+import type {FastifyRequest} from 'fastify';
+import type {Entity} from '../storage/database.ts';import type {ToolRegistry} from '../tools/registry.ts';
 export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:ToolRegistry){
+ registerDocumentActions(app,context,tools);
  app.get('/api/conversations/:id/files',async(request:any,reply)=>{const chat=context.store.get('conversations',request.params.id)??context.ephemeral.get(request.params.id);if(!chat)return reply.code(404).send({error:'Conversation not found'});if(chat.incognito)return {files:[]};const scope=projectKey({conversationId:chat.id,projectId:chat.projectId});return {files:context.store.list('files').filter(file=>file.scope===scope&&!file.sourceFileId&&!file.artifactId).map(publicFile).sort((a:any,b:any)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')))};});
  app.post('/api/conversations/:id/open-folder',async(request:any,reply)=>{
   const chat=context.store.get('conversations',request.params.id)??context.ephemeral.get(request.params.id);
@@ -24,7 +30,92 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
  app.get('/api/files/:id/source',async(request:any,reply)=>{const file=context.store.get('files',request.params.id);if(!file)return reply.code(404).send({error:'File not found'});if(!previewType(file)?.startsWith('text/')&&previewType(file)!=='image/svg+xml')return reply.code(415).send({error:'Source view is available for text files only'});if((await stat(file.absolutePath)).size>200000)return reply.code(413).send({error:'Source exceeds the 200 KB preview limit; download the file instead'});const text=await readFile(file.absolutePath,'utf8');if(text.includes('\0'))throw new Error('Binary source cannot be displayed as text');return {text,hash:file.contentHash};});
  app.get('/api/files/:id/preview',async(request:any,reply)=>{const file=context.store.get('files',request.params.id);if(!file)return reply.code(404).send({error:'File not found'});const type=previewType(file);if(!type)return reply.code(415).send({error:'Preview is not available for this file format'});reply.header('Content-Type',type+'; charset=utf-8').header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; "+(type==='application/pdf'?'':type==='text/html'?"sandbox allow-scripts; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; ":'sandbox; ')+"frame-ancestors 'self'").header('Content-Disposition',`inline; filename*=UTF-8''${encodeURIComponent(file.name)}`);return reply.send(createReadStream(file.absolutePath));});
  app.get('/api/files/:id',async(request:any,reply)=>{const file=context.store.get('files',request.params.id);if(!file)return reply.code(404).send({error:'File not found'});reply.header('Content-Type',file.mediaType??'application/octet-stream');reply.header('X-Content-Type-Options','nosniff');reply.header('Content-Security-Policy',"default-src 'none'; sandbox");reply.header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);return reply.send(createReadStream(file.absolutePath));});
- app.post('/api/files/upload',async(request)=>{let conversationId='';let projectId:string|undefined;const files=[];for await(const part of request.parts()){if(part.type==='field'){if(part.fieldname==='conversationId')conversationId=String(part.value);if(part.fieldname==='projectId')projectId=String(part.value);continue;}if(!conversationId)throw new Error('Conversation scope must precede files');const owner=context.store.get('conversations',conversationId)??context.ephemeral.get(conversationId);if(!owner||owner.incognito)throw new Error('Uploads require a saved conversation');if(projectId!==undefined&&projectId!==owner.projectId)throw new Error('Project scope does not match the conversation');projectId=owner.projectId;const scope=projectKey({conversationId,projectId});const directory=join(workspaceRoot({app:context,conversationId,projectId}),'uploads');await mkdir(directory,{recursive:true});const name=part.filename.replace(/[/\\\r\n]/g,'_').slice(0,160);const file=join(directory,randomUUID()+'-'+name);const bytes=await part.toBuffer();await writeFile(file,bytes);const registered=await registerFile(context,file,scope,part.mimetype);const stored=context.store.get('files',registered.id)!;stored.name=name;let text:string|undefined;if(/^text\//.test(part.mimetype)||/\.(md|txt|csv|json|js|ts|tsx|jsx|py|html|css|xml|yaml|yml|log)$/i.test(name))text=bytes.toString('utf8').slice(0,30000);context.store.put('files',{...stored,text,processingError:!text&&!part.mimetype.startsWith('image/')?'Document extraction requires the execution runtime':undefined});files.push({...publicFile({...stored,text}),text});}return {files};});
+ async function uploadBatch(request:FastifyRequest,projectId?:string){
+  let conversationId='',claimedProjectId:string|undefined,uploadId:string|undefined;
+  let location:{scope:string;directory:string;ownerKey:string}|undefined;
+  const files:Entity[]=[];
+  let keepFiles=false;
+  const target=()=>{
+   if(projectId){
+    if(!context.store.get('projects',projectId))throw new Error('Save the project before attaching files');
+    return {conversationId:'',projectId,ownerKey:'project:'+projectId};
+   }
+   const owner=conversationId&&context.store.get('conversations',conversationId);
+   if(!owner||owner.incognito)throw new Error('Uploads require a saved conversation');
+   if(claimedProjectId!==undefined&&claimedProjectId!==owner.projectId)throw new Error('Project scope does not match the conversation');
+   return {conversationId,projectId:owner.projectId,ownerKey:'conversation:'+conversationId};
+  };
+  const receipt=()=>{
+   if(!uploadId||!location)return;
+   const saved=context.store.get('upload_batches',uploadId);
+   if(!saved)return;
+   if(saved.scope!==location.scope||saved.ownerKey!==location.ownerKey)throw new Error('This upload belongs to another workspace');
+   const prior=saved.fileIds.map((id:string)=>context.store.get('files',id));
+   if(prior.some((file:Entity|undefined)=>!file))throw new Error('This upload was already accepted and a file was removed');
+   return {files:prior.map(publicFile),project:projectId?context.store.get('projects',projectId):undefined};
+  };
+  try{
+   for await(const part of request.parts()){
+    if(part.type==='field'){
+     if(location)throw new Error('Upload fields must precede files');
+     if(part.fieldname==='conversationId')conversationId=String(part.value);
+     if(part.fieldname==='projectId')claimedProjectId=String(part.value);
+     if(part.fieldname==='uploadId')uploadId=z.uuid().parse(part.value);
+     continue;
+    }
+    if(!location){
+     const owner=target();
+     const directory=await safePath(workspaceRoot({app:context,...owner}),'uploads');
+     location={scope:projectKey(owner),directory,ownerKey:owner.ownerKey};
+    }
+    if(receipt()){await part.toBuffer();continue;}
+    const id=randomUUID(),name=part.filename.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,160).replace(/[. ]+$/,'')||'attachment';
+    const absolutePath=join(location.directory,id+'-'+name);
+    const bytes=await part.toBuffer();
+    const text=/^text\//.test(part.mimetype)||/\.(md|txt|csv|json|js|ts|tsx|jsx|py|html|css|xml|yaml|yml|log)$/i.test(name)?bytes.toString('utf8').slice(0,30000):undefined;
+    await mkdir(location.directory,{recursive:true});
+    const stream=await open(absolutePath,'wx',0o600);
+    files.push({id,absolutePath,scope:location.scope,name,size:bytes.length,mediaType:part.mimetype,origin:'upload',text,
+     processingError:text===undefined&&!part.mimetype.startsWith('image/')?'Document extraction requires the execution runtime':undefined});
+    try{await stream.writeFile(bytes);}finally{await stream.close();}
+   }
+   if(!location)throw new Error('Select files to upload');
+   const owner=target();
+   if(projectKey(owner)!==location.scope||owner.ownerKey!==location.ownerKey)throw new Error('The workspace changed while uploading. Select your files again.');
+   const result=context.store.transaction(()=>{
+    const accepted=receipt();
+    if(accepted)return {accepted,isNew:false};
+    const saved=files.map(file=>context.store.put('files',file));
+    const fileIds=saved.map(file=>file.id);
+    const previous=projectId?context.store.get('projects',projectId):undefined;
+    const project=previous?context.store.put('projects',{...previous,fileIds:[...new Set([...(previous.fileIds??[]),...fileIds])]}):undefined;
+    if(uploadId)context.store.put('upload_batches',{id:uploadId,scope:location!.scope,ownerKey:location!.ownerKey,fileIds});
+    return {accepted:{files:saved.map(publicFile),project},isNew:true};
+   });
+   keepFiles=result.isNew;
+   return result.accepted;
+  }finally{
+   if(!keepFiles)await Promise.allSettled(files.map(file=>unlink(file.absolutePath)));
+  }
+ }
+ app.get<{Params:{id:string}}>('/api/projects/:id/files',async(request,reply)=>{
+  const project=context.store.get('projects',request.params.id);
+  if(!project)return reply.code(404).send({error:'Project not found'});
+  const scope=projectKey({projectId:project.id,conversationId:''});
+  return {files:await Promise.all((project.fileIds??[]).map(async(id:string)=>{
+   const file=context.store.get('files',id);
+   if(!file||file.scope!==scope)return {id,name:'Unavailable file',available:false};
+   const available=await stat(file.absolutePath).then(value=>value.isFile()).catch(()=>false);
+   return {id,name:file.name,size:file.size,mediaType:file.mediaType,available,...(available?{url:'/api/files/'+id,previewable:isGenOfficeDocument(file.name)||!!previewType(file)||!!file.previewFileId}:{})};
+  }))};
+ });
+ app.delete<{Params:{id:string;file:string}}>('/api/projects/:id/files/:file',(request,reply)=>{
+  const project=context.store.get('projects',request.params.id);
+  if(!project)return reply.code(404).send({error:'Project not found'});
+  return context.store.put('projects',{...project,fileIds:(project.fileIds??[]).filter((id:string)=>id!==request.params.file)});
+ });
+ app.post('/api/files/upload',request=>uploadBatch(request));
+ app.post<{Params:{id:string}}>('/api/projects/:id/files',request=>uploadBatch(request,request.params.id));
  let cachedEditors:{id:string;label:string;scheme?:string}[]|null=null;
  app.get('/api/system/editors',async()=>{
   if(cachedEditors)return {editors:cachedEditors};
@@ -50,5 +141,5 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
   cachedEditors=found;
   return {editors:found};
  });
- app.post('/api/tools/call',async(request:any)=>{const body=request.body;const contextId=body.conversationId??'manual-workspace';const conversation=context.store.get('conversations',contextId)??context.ephemeral.get(contextId);if(conversation&&body.projectId!==undefined&&body.projectId!==conversation.projectId)throw new Error('Project scope does not match this conversation');const result=await tools.execute({id:randomUUID(),name:body.name,arguments:body.arguments??{}},{executionEnvironmentId:context.store.get('settings','main')?.executionEnvironmentId??undefined,edition:requestEdition(request),app:context,conversationId:contextId,projectId:conversation?conversation.projectId:body.projectId,incognito:!!conversation?.incognito,webSearchEnabled:conversation?.webSearchEnabled,runId:'manual:'+contextId,signal:AbortSignal.timeout(300000),emit:()=>{},loadedSkills:new Map(),vision:true,mode:(context.store.get('conversations',contextId)??context.ephemeral.get(contextId))?.mode??'chat'});return result;});
+ app.post('/api/tools/call',async(request:any)=>{const body=request.body;const edition=requestEdition(request);const native=desktopUsesNativeExecution(edition,context);if(native&&body.executionEnvironmentId)throw new Error('This Windows desktop action requires local execution. Use a supported Horizon client for the remote worker.');const contextId=body.conversationId??'manual-workspace';const conversation=context.store.get('conversations',contextId)??context.ephemeral.get(contextId);if(conversation&&body.projectId!==undefined&&body.projectId!==conversation.projectId)throw new Error('Project scope does not match this conversation');const result=await tools.execute({id:randomUUID(),name:body.name,arguments:body.arguments??{}},{executionEnvironmentId:native?undefined:context.store.get('settings','main')?.executionEnvironmentId??undefined,edition,app:context,conversationId:contextId,projectId:conversation?conversation.projectId:body.projectId,incognito:!!conversation?.incognito,webSearchEnabled:conversation?.webSearchEnabled,runId:'manual:'+contextId,signal:AbortSignal.timeout(300000),emit:()=>{},loadedSkills:new Map(),vision:true,mode:(context.store.get('conversations',contextId)??context.ephemeral.get(contextId))?.mode??'chat'});return result;});
 }

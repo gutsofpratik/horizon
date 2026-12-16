@@ -1,6 +1,7 @@
 import {z} from 'zod';import {ToolRegistry,ToolError} from './registry.ts';import {conversationSources} from '../agent/context.ts';
+import {projectMemoryOnly} from '../storage/memory.ts';
 const publicMessages=conversationSources;
-const accessible=(chat:any,ctx:any)=>chat&&!chat.incognito&&(!ctx.projectId||chat.projectId===ctx.projectId);
+const accessible=(chat:any,ctx:any)=>chat&&!chat.incognito&&!chat.trashedAt&&(ctx.projectId?chat.projectId===ctx.projectId:!projectMemoryOnly(ctx.app.store,chat.projectId));
 export function registerHistoryTools(registry:ToolRegistry){
  const current=(ctx:any)=>ctx.app.store.get('conversations',ctx.conversationId)??ctx.app.ephemeral.get(ctx.conversationId);
  registry.register({name:'conversation_search',capability:'conversation',description:'Recover user and assistant text in THIS chat, including context omitted from the model window. Available in private chats and with cross-chat memory off. Returns message IDs for conversation_read.',input:z.object({query:z.string().max(500).default(''),limit:z.number().int().min(1).max(12).default(6)}).strict(),handler:(args,ctx)=>{const chat=current(ctx);if(!chat)throw new ToolError('CHAT_NOT_FOUND','Current conversation not found');const words=args.query.toLowerCase().trim().split(/\s+/).filter(Boolean);const messages=publicMessages(chat).filter(message=>words.every((word:string)=>message.content.toLowerCase().includes(word))).slice(-args.limit);return {messages:messages.map(message=>({...message,characters:message.content.length,content:message.content.slice(0,1600)})),summary:`Found ${messages.length} messages in this chat; read full source by message_id`};}});

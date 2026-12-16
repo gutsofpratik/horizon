@@ -1,3 +1,7 @@
+import {appliedStyle,availableStyles} from '../../packages/contracts/src/response-styles';
+import {CodeSettingsInspector} from './CodeSettingsInspector';
+import {BranchExplorer} from './BranchExplorer';
+import {SettingsDialog} from '../settings/SettingsDialog';
 import {useRef,useState} from 'react';
 import {
  Archive,CalendarPlus,ChevronDown,ChevronRight,Copy,Download,FileCode,FileJson,FileSpreadsheet,FileText,Folder,
@@ -37,22 +41,28 @@ export function MoveToSubmenu({conversation,projects=[],onMoveToProject,onArchiv
    </div>}
   </div>
   <button type="button" role="menuitem" onClick={()=>{onArchive();onDone();}}><Archive size={14}/><span>{conversation.archived?'Unarchive':'Archive'}</span></button>
-  <button type="button" role="menuitem" className="danger" onClick={()=>{onDelete();onDone();}}><Trash2 size={14}/><span>Delete</span></button>
+  <button type="button" role="menuitem" className="danger" onClick={()=>{onDelete();onDone();}}><Trash2 size={14}/><span>{conversation.incognito?'Delete':'Move to Trash'}</span></button>
  </div>;
 }
 
 export function ConversationMenu({
  conversation,projects=[],onRename,onRegenerateTitle,onPin,onToggleFavorite,onToggleUnread,
  onCompact,onFork,onMoveToProject,onCopyPlain,onCopyMarkdown,onCopySessionId,
- onExportFormat,onAddScheduledTask,onOpenChatFolder,onUploadToChatFolder,onArchive,onDelete
+ responseStyles,onUseStyle,onBranchView,onExportFormat,onAddScheduledTask,onOpenChatFolder,onUploadToChatFolder,onArchive,onDelete
 }:any){
  const [open,setOpen]=useState(false);
+ const [inspect,setInspect]=useState(false);
  const [sub,setSub]=useState<'move'|'copy'|'export'|null>(null);
- const [rename,setRename]=useState(false);
+ const [rename,setRename]=useState(false),[styling,setStyling]=useState(false),[exploring,setExploring]=useState(false),[styleBusy,setStyleBusy]=useState(false);
+ const style=appliedStyle(responseStyles,conversation.responseStyleId);
+ const selectedStyle=conversation.responseStyleId===style.id?style.id:'';
  const fileInput=useRef<HTMLInputElement>(null);
  const closeAll=()=>{setOpen(false);setSub(null);};
 
  return <div className="conversation-menu-wrap">
+  {inspect&&<CodeSettingsInspector conversationId={conversation.id} onClose={()=>setInspect(false)}/>}
+  {exploring&&<BranchExplorer chat={conversation.id} onClose={()=>setExploring(false)} onSwitch={onBranchView}/>}
+  {styling&&<SettingsDialog title="Response style" onClose={()=>setStyling(false)}><label>Style for this chat<select value={selectedStyle} disabled={styleBusy} onChange={async event=>{const id=event.target.value||null;setStyleBusy(true);try{if(await onUseStyle(id))setStyling(false);}finally{setStyleBusy(false);}}}><option value="">Profile default · {appliedStyle(responseStyles).title}</option>{availableStyles(responseStyles).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label></SettingsDialog>}
   <input ref={fileInput} type="file" multiple hidden aria-label="Upload to chat folder" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';if(files.length)void onUploadToChatFolder?.(files);}}/>
   <button className="conversation-title" aria-label="Conversation options" aria-expanded={open} onClick={()=>{setOpen(!open);setSub(null);}}>
    <span>{conversation.title}</span>
@@ -67,8 +77,11 @@ export function ConversationMenu({
     <button type="button" role="menuitem" onClick={()=>{void onPin?.();closeAll();}}><Pin size={15}/><span>{conversation.pinned?'Unpin':'Pin'}</span></button>
     <button type="button" role="menuitem" onClick={()=>{void onToggleFavorite?.();closeAll();}}><Star size={15}/><span>{conversation.favorite?'Remove from favorite':'Add to favorite'}</span></button>
     <button type="button" role="menuitem" onClick={()=>{void onToggleUnread?.();closeAll();}}><MailCheck size={15}/><span>{conversation.unread?'Mark as read':'Mark as unread'}</span></button>
+    {onUseStyle&&<button type="button" role="menuitem" onClick={()=>{setStyling(true);closeAll();}}><Sparkles size={15}/><span>Response style · {style.title}</span></button>}
     <button type="button" role="menuitem" onClick={()=>{void onCompact?.();closeAll();}}><Minimize2 size={15}/><span>Compact conversation</span></button>
     <button type="button" role="menuitem" onClick={()=>{void onFork?.();closeAll();}}><GitFork size={15}/><span>Fork chat</span></button>
+    {conversation.mode==='code'&&<button type="button" role="menuitem" onClick={()=>{setInspect(true);closeAll();}}><FileCode size={15}/><span>Code chat settings</span></button>}
+    {onBranchView&&<button type="button" role="menuitem" onClick={()=>{setExploring(true);closeAll();}}><GitFork size={15}/><span>Compare branches</span></button>}
 
     <div className="menu-sub-wrap" onMouseEnter={()=>setSub('move')} onMouseLeave={()=>setSub(s=>s==='move'?null:s)}>
      <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub==='move'} onClick={()=>setSub(s=>s==='move'?null:'move')}>
@@ -112,7 +125,7 @@ export function ConversationMenu({
     <div className="menu-divider"/>
 
     <button type="button" role="menuitem" onClick={()=>{void onArchive?.();closeAll();}}><Archive size={15}/><span>{conversation.archived?'Unarchive':'Archive'}</span></button>
-    <button type="button" role="menuitem" className="danger" onClick={()=>{void onDelete?.();closeAll();}}><Trash2 size={15}/><span>Delete</span></button>
+    <button type="button" role="menuitem" className="danger" onClick={()=>{void onDelete?.();closeAll();}}><Trash2 size={15}/><span>{conversation.incognito?'Delete':'Move to Trash'}</span></button>
    </div>
   </>}
   {rename&&<RenameConversationDialog initialTitle={conversation.title} onSave={title=>void onRename?.(title)} onClose={()=>setRename(false)}/>}
