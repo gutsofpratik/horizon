@@ -64,4 +64,10 @@ if(platform==='darwin'){
  }
 }
 
-await mkdir('release',{recursive:true});const archive=resolve('release',`Horizon-${pkg.version}-${platform}-${arch}.zip`);if(platform!=='darwin')await writeFile(archive,await zip.generateAsync({type:'nodebuffer',platform:'UNIX',compression:'DEFLATE',compressionOptions:{level:6}}));await writeFile(archive+'.sha256',createHash('sha256').update(await readFile(archive)).digest('hex')+'  '+basename(archive)+'\n');
+await mkdir('release',{recursive:true});
+const archive=resolve('release',`Horizon-${pkg.version}-${platform}-${arch}.zip`);
+if(platform!=='darwin'){
+ await writeFile(archive,await zip.generateAsync({type:'nodebuffer',platform:'UNIX',compression:'DEFLATE',compressionOptions:{level:6}}));
+ await repairZip64(archive);
+}
+await writeFile(archive+'.sha256',createHash('sha256').update(await readFile(archive)).digest('hex')+'  '+basename(archive)+'\n');
