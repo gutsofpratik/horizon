@@ -21,12 +21,21 @@
 
 <p align="center">
   <a href="https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0">All v2.0.0 downloads</a> ·
+  <a href="#harness-benchmark">Benchmark</a> ·
   <a href="docs/TOOL_CATALOG.md">Tool catalog</a> ·
   <a href="https://github.com/gutsofpratik/Horizon-Models">Horizon Models</a> ·
   <a href="https://github.com/gutsofpratik/Horizon-Skills">Horizon Skills</a>
 </p>
 
 ![Horizon v2.0.0 chat workspace in the light theme](docs/images/v2/chat.png)
+
+## Harness benchmark
+
+Horizon, Claude Code, and OpenCode each ran the same 12 Python repair tasks on local Qwen4-35B-A3B served by Strata. The score out of 100 is the percentage of tasks that passed verification.
+
+![Benchmark scores: all three harnesses scored 100 out of 100. Median times were 13.34 seconds for Horizon, 10.86 seconds for Claude Code, and 17.04 seconds for OpenCode.](docs/images/v2/harness-benchmark.png)
+
+[Per-task results and methodology](docs/benchmarks/strata-harness-2026-12-16.md)
 
 ## What’s new in v2.0.0
 
