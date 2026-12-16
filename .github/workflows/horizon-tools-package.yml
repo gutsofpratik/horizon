@@ -1,0 +1,30 @@
+name: Publish Horizon Tools MCP package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the released Horizon Tools source
+        uses: actions/checkout@v4
+        with:
+          repository: gutsofpratik/Horizon-Tools
+          ref: 56f774c3870a3ddd719327f7cf81d2b311006a59
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@gutsofpratik'
+      - name: Publish to the Horizon repository's Packages view
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm pkg set 'repository.type=git' 'repository.url=git+https://github.com/gutsofpratik/horizon.git' 'homepage=https://github.com/gutsofpratik/Horizon-Tools'
+          npm publish --ignore-scripts --access public --registry https://npm.pkg.github.com
