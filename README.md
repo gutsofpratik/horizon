@@ -36,6 +36,10 @@ These are captures of the v2.0.0 shared interface in the web edition with demo d
 | --- | --- |
 | ![Project workspace showing conversations, instructions, and project context](docs/images/v2/project.png) | ![Incognito conversation in dark mode with the white frame and status label](docs/images/v2/incognito.png) |
 
+| Plugins | Activity sidebar | Model menu |
+| --- | --- | --- |
+| ![Plugins screen showing skills and connectors](docs/images/v2/plugins.png) | ![Chat with the activity sidebar open and shortcuts for pages, slides, and files](docs/images/v2/activity-sidebar.png) | ![Model menu showing the cloud model list and model category controls](docs/images/v2/model-menu.png) |
+
 ## Install Horizon
 
 Packages appear on the [v2.0.0 release page](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0) as their platform builds finish.
