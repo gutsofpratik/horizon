@@ -11,6 +11,7 @@ Horizon is a desktop and web AI workspace for chat, coding, research, and docume
 ### Code and agent runtime
 
 - **Rust coding harness with the Copilot SDK.** The Horizon interface now connects eligible Code conversations to the packaged Rust harness for one local repository. It streams replies and tool activity back into the conversation. Use a project linked to the repository and a compatible local model.
+- **48 tools in the Rust harness.** The catalog covers code intelligence, commands, Git and edit recovery, browser actions, project memory and skills, web and MCP, and task orchestration. Standalone harness sessions can activate the 40 optional tools for later turns. [Full coding tool catalog](docs/TOOL_CATALOG.md)
 - **Eight tools per coding turn.** The dedicated path sends the current message, limited to 200 characters, and the definitions for `exec`, `read`, `write`, `patch`, `search`, `inspect`, `verify`, and `discover`. In later rounds it includes tool results from that turn. Horizon requests approval for commands that need it.
 - **Code settings and activity.** Inspect project instruction sources and tool permissions. The conversation shows tool activity, approvals, and context used as they become available.
 
@@ -65,8 +66,7 @@ The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper
 
 | Use case | Where to start |
 | --- | --- |
-| Coding in a local repository | [Eight Code tools](docs/TOOL_CATALOG.md#code-harness) and the [Rust harness README](harness/README.md) |
-| Files, terminal, browser, research, and artifacts | [Application tool catalog](docs/TOOL_CATALOG.md#application-tool-registry) |
+| Coding in a local repository | [48-tool harness catalog](docs/TOOL_CATALOG.md) and the [Rust harness README](harness/README.md) |
 | Word, Excel, PowerPoint, and PDF | [GenOffice and runtime integrations](docs/HORIZON_RUNTIME_INTEGRATIONS.md) |
 | Models, providers, and assistants | [Generated ecosystem inventory](docs/inventory/ecosystem.json) |
 | Source and platform requirements | [Desktop platform matrix](src-tauri/platform-requirements.json) |
