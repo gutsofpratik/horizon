@@ -1,8 +1,12 @@
-# Horizon runtime integrations
+# Horizon v2.0.0 runtime integrations
 
-Horizon uses CopilotKit Runtime to schedule its built-in conversation runs through an in-process AG-UI adapter. CopilotKit also streams each model round with Horizon’s policy-filtered tool schemas. Horizon adapts the configured provider, validates and dispatches tool requests, and applies the result to the conversation. Existing Horizon UI, providers, branch history, approvals, task ranking, file storage, and the external-engine bridge remain the owners of those capabilities.
+Eligible desktop Code conversations use the bundled Rust harness and the Copilot SDK. The coding path scopes tools to one local repository, streams replies and tool events to the Horizon UI, and routes command approvals through Horizon. It supplies the current message, up to 200 characters, and [eight tool definitions](TOOL_CATALOG.md#code-harness).
+
+The application also uses CopilotKit Runtime and an in-process AG-UI adapter for conversation paths that use the application tool registry. Horizon adapts the configured provider, applies tool and approval policies, and saves the result to the conversation.
 
 The added file and visual tools are registered in the same Horizon catalog. Their schemas are available through `GET /api/tools` and through Horizon tool discovery. Registered tools remain subject to the active task, runtime availability, model capability, and approval mode.
+
+[Browse the full application tool catalog](TOOL_CATALOG.md#application-tool-registry).
 
 ## Runtime requirements
 

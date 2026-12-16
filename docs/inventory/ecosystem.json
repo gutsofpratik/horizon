@@ -1,8 +1,10 @@
 {
   "schemaVersion": 1,
-  "verification": "Source inventory only; not a live capability claim",
+  "verification": "Source inventory. The running application reports tool availability.",
   "workspaces": [
     "chat",
+    "work",
+    "code",
     "teams",
     "automations"
   ],
@@ -428,7 +430,7 @@
     {
       "id": "general",
       "name": "General",
-      "description": "Use installed skills when relevant.",
+      "description": "General conversation and tools.",
       "skillIds": [],
       "builtIn": true
     },
@@ -457,8 +459,8 @@
       "name": "Coding",
       "description": "Inspect projects and verify code changes.",
       "skillIds": [
-        "openclaude-terminal-workflow",
-        "openclaude-tool-operation"
+        "horizon-coding-workflow",
+        "horizon-verification-workflow"
       ],
       "builtIn": true
     },
@@ -467,7 +469,7 @@
       "name": "Research",
       "description": "Find and evaluate sources.",
       "skillIds": [
-        "app-native/research-workflow",
+        "horizon-research-workflow",
         "openclaude-tool-operation"
       ],
       "builtIn": true
@@ -505,7 +507,7 @@
     },
     {
       "name": "files_search",
-      "description": "Find literal text in bounded project text files with matching line numbers.",
+      "description": "Search a bounded page of workspace text files. Continue with nextOffset and nextLineOffset whenever truncated is true; no match on one page does not establish absence.",
       "requirements": null
     },
     {
@@ -616,12 +618,12 @@
     {
       "name": "python_session",
       "description": "Persistent sandboxed Python interpreter. create returns session_id; execute runs code in that same namespace and returns stdout/stderr, final expression, plots and files. close releases it. A timeout terminates the session; do not silently rerun writes.",
-      "requirements": null
+      "requirements": "A selected authenticated isolated worker or explicitly prepared optional sandbox; never the host backend"
     },
     {
       "name": "programmatic_tools",
-      "description": "Run sandboxed JavaScript orchestration. Supply explicit allowed tool names. Use await tools.NAME(arguments), Promise.all, conditions and loops; return your final value. Every call uses normal permissions/approvals. Maximum 60 calls, 180 seconds, two concurrent programs. Code runs inside Docker, never the host backend. Do not use it to bypass a denied action.",
-      "requirements": null
+      "description": "Run sandboxed JavaScript orchestration. Supply explicit allowed tool names. Use await tools.NAME(arguments), Promise.all, conditions and loops; return your final value. Every call uses normal permissions/approvals. Maximum 60 calls, 180 seconds, two concurrent programs. Code runs in the selected isolated worker or explicitly prepared sandbox, never the host backend. Do not use it to bypass a denied action.",
+      "requirements": "A selected authenticated isolated worker or explicitly prepared optional sandbox; never the host backend"
     },
     {
       "name": "data_read_csv",
@@ -700,7 +702,7 @@
     },
     {
       "name": "trigger_create",
-      "description": "Create a user-requested event-triggered task in this saved chat. Supports this chat run.completed or an existing authorized webhook.received event. Optional JSON condition filters events. Runs only while OpenClaude is running, defaults to one execution, and never reacts recursively to triggered runs. The fixed prompt executes with normal action approvals; event payload is not used as instructions.",
+      "description": "Create a user-requested event-triggered task in this saved chat. Supports this chat run.completed or an existing authorized webhook.received event. Optional JSON condition filters events. Runs only while Horizon is running, defaults to one execution, and never reacts recursively to triggered runs. The fixed prompt executes with normal action approvals; event payload is not used as instructions.",
       "requirements": null
     },
     {
@@ -720,7 +722,7 @@
     },
     {
       "name": "notification_send",
-      "description": "Deliver a persistent in-app completion or attention notification with a link to this saved chat. It appears in the app notification inbox while OpenClaude is open. This does not send email, SMS or a system push. Unavailable in incognito.",
+      "description": "Deliver a persistent in-app completion or attention notification with a link to this saved chat. It appears in the app notification inbox while Horizon is open. This does not send email, SMS or a system push. Unavailable in incognito.",
       "requirements": null
     },
     {
@@ -826,6 +828,11 @@
     {
       "name": "git_switch",
       "description": "Switch to an existing local branch.",
+      "requirements": null
+    },
+    {
+      "name": "git_checkout",
+      "description": "Check out a revision, or restore a workspace path from that revision. Git rejects conflicts; no force/reset flags are accepted.",
       "requirements": null
     },
     {
@@ -1004,6 +1011,11 @@
       "requirements": null
     },
     {
+      "name": "network_upload",
+      "description": "Upload one registered workspace file as an octet-stream POST/PUT to a saved public HTTP connection. Requires approval, stays below the configured base path, does not follow redirects, and sends only that connection’s saved credentials. Max 25 MiB. Multipart uploads are not supported by this operation.",
+      "requirements": null
+    },
+    {
       "name": "http_list_connections",
       "description": "List saved public HTTP API connections available to this agent, without credentials.",
       "requirements": null
@@ -1011,6 +1023,16 @@
     {
       "name": "http_request",
       "description": "Call only a saved public HTTP connection. The request path stays under its configured base URL; there are no arbitrary URLs, redirects, or model-supplied credentials. POST/PUT/PATCH/DELETE require approval.",
+      "requirements": null
+    },
+    {
+      "name": "mcp_connect",
+      "description": "Reconnect a saved MCP server using its existing user-configured credentials. Cannot add servers, supply credentials, or complete user OAuth approval. If authorization is needed, ask the user to connect it in Settings.",
+      "requirements": null
+    },
+    {
+      "name": "mcp_disconnect",
+      "description": "Disconnect a saved MCP server without deleting its saved credentials or configuration. Other users of this connector will lose its active tools until reconnected.",
       "requirements": null
     },
     {
@@ -1070,12 +1092,12 @@
     },
     {
       "name": "ask_user",
-      "description": "Ask 1–3 focused clarification questions with 2–4 selectable options and free-text answers. Waits for the actual user response. Use only when a meaningful missing preference blocks progress; never ask to repeat source already in this chat.",
+      "description": "Ask 1–3 focused clarification questions with 2–4 options and free-text answers. Set multiSelect to true when more than one option can be selected. Waits for the actual user response. Use only when a meaningful missing preference blocks progress; never ask to repeat source already in this chat.",
       "requirements": null
     },
     {
       "name": "artifact_save",
-      "description": "Create and publish a visual artifact or reusable plan in ONE call with title, type and complete source. No draft lifecycle is required. To revise, read first and supply the same artifact_id and returned expected_version.",
+      "description": "Create and publish a visual artifact or reusable plan in ONE call with title, type and complete source. No draft lifecycle is required. To revise, read first and supply source, the same artifact_id and returned current expected_version. For small edits supply artifact_id, expected_version, expected_hash, find and replace instead of rewriting source. Title and type are only required for new artifacts.",
       "requirements": null
     },
     {
@@ -1125,7 +1147,7 @@
     },
     {
       "name": "artifact_draft_start",
-      "description": "Open the code panel before generating a substantial artifact. Return a draft ID; write real source, then finish. For native iOS source use type code and language swift.",
+      "description": "Open a compatibility draft only when recovering an explicit draft workflow. For ordinary artifacts, use artifact_save. Return a draft ID; write real source, then finish. For native iOS source use type code and language swift.",
       "requirements": null
     },
     {
@@ -1180,7 +1202,7 @@
     },
     {
       "name": "web_fetch",
-      "description": "Read a public webpage and return extracted text with its real source URL. PDF responses become downloadable files.",
+      "description": "Read a public webpage and return extracted text with its real source URL. Dynamically rendered public pages may use Obscura on Windows desktop. Set render to true when the page requires JavaScript. PDF responses become downloadable files.",
       "requirements": null
     },
     {
@@ -1230,7 +1252,7 @@
     },
     {
       "name": "terminal_run",
-      "description": "Run a command in the granted desktop PowerShell workspace when connected, otherwise in the project Docker Bash sandbox. Return a job ID and actual status; use terminal_read until completed before claiming exit success.",
+      "description": "Run a command in the granted native workspace or explicitly selected execution environment. Return a job ID and actual status; use terminal_read until completed before claiming exit success.",
       "requirements": "Native PowerShell on Windows, POSIX shell on macOS/Linux, or an explicitly selected execution environment"
     },
     {
@@ -1550,7 +1572,7 @@
     },
     {
       "name": "spreadsheet_edit",
-      "description": "Save a new XLSX copy with cell values/formulas, range formats, column widths, freeze panes and filters. Unmentioned cells and sheets are preserved. Set create=true to add a missing sheet. Formulas require Excel or LibreOffice recalculation.",
+      "description": "Save a new XLSX copy. To add a row, use sheets:[{name:\"Budget\",cells:[{cell:\"A5\",value:\"Summary\"},{cell:\"B5\",value:\"=COUNTA(A2:A3)\"}]}] with actual sheet/cell addresses. Cells writes values/formulas; formats alone never adds content. Supports range formats, column widths, freeze panes and filters. Unmentioned cells and sheets are preserved. Set create=true to add a missing sheet. Formulas require Excel or LibreOffice recalculation.",
       "requirements": "OfficeCLI for Office files; local PDF worker for PDF; no Docker"
     },
     {
@@ -1560,7 +1582,7 @@
     },
     {
       "name": "slides_create",
-      "description": "Create a widescreen PowerPoint with theme colors/font, section or content layouts, body text, bullets, tables and speaker notes. Each slide supports bullets or a table. Text auto-fits its box; inspect the preview for legibility.",
+      "description": "Create a widescreen PowerPoint with theme colors/font, section or content layouts, body text, bullets, tables and speaker notes. Supply ALL requested slides in ONE slides array in ONE call, not one separate deck per slide. Each array item is one slide. Put visible content in body/bullets/table; speaker notes are not slide bullets. Do not include empty placeholder slides. Inspect the completed deck.",
       "requirements": "OfficeCLI for Office files; local PDF worker for PDF; no Docker"
     },
     {
@@ -1575,8 +1597,193 @@
     },
     {
       "name": "skill_run_script",
-      "description": "Execute a supporting script from a loaded skill in the project sandbox.",
-      "requirements": "Docker sandbox"
+      "description": "Execute a supporting script from a loaded installed skill in the explicitly selected isolated worker. Resources are staged before execution; no native-host fallback is used. Read the returned terminal job to completion.",
+      "requirements": "Ready selected isolated execution worker or explicitly prepared sandbox"
+    },
+    {
+      "name": "document_genoffice_create",
+      "description": "Create DOCX or PDF with GenOffice from Markdown, restricted HTML, or title and blocks. A PDF can also be created from a registered source file.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_formats",
+      "description": "List the file conversion routes supported by the installed GenOffice release.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_info",
+      "description": "Identify a registered file and get format and document metadata from GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_extract",
+      "description": "Extract text from a registered DOCX, XLSX, XLSM, PPTX, PDF, Markdown, HTML, CSV or plain-text file. For a wider range or structured data, use the specific read tool. Convert legacy formats first.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_read",
+      "description": "Read Word blocks and optional comments, revisions, headers, properties, notes, styles, fields, sections, or restricted HTML. Range uses zero-based block indexes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_edit",
+      "description": "Apply GenOffice Word operations to a new DOCX copy. Use document_guide for op schemas such as findReplace, tracked changes, tables, images, charts, comments, and sections. Reference uploaded assets with a file_id object in file fields.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_check",
+      "description": "Check a DOCX for broken fields and references, missing assets, headings, and review issues.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_compare",
+      "description": "Compare two DOCX files and save a redline with tracked changes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_convert",
+      "description": "Use GenOffice to convert Office, PDF, Markdown, HTML, CSV, ODF, Hancom, and legacy Office files along supported format routes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_merge",
+      "description": "Fill template placeholders in a DOCX, XLSX, or PPTX from JSON data and save an output copy.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_render",
+      "description": "Render one page of a supported GenOffice document into a downloadable PNG. Page numbers are one-based. Use element to crop a PowerPoint element.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "document_genoffice_guide",
+      "description": "Get the GenOffice operation catalog index or an exact operation or group schema for Word, spreadsheets, and slides. Slide topics design and spec give the deck format.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_read",
+      "description": "Read PDF text and page metadata with GenOffice. Page numbers are one-based. Scanned pages may have no text layer.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_form_fields",
+      "description": "List the names and types of fields in an existing PDF form before filling it.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_edit",
+      "description": "Edit a PDF copy using GenOffice. Fill form fields, set metadata, rotate, delete or reorder pages, append blank pages, or add text markup. Page indexes are zero-based.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "pdf_genoffice_pages",
+      "description": "Use GenOffice to extract, merge, split, insert, replace, crop or resize pages in a new PDF. Page indexes are zero-based. Crop sets the visible area and does not redact contents.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_create",
+      "description": "Create an editable XLSX with GenOffice from numbered, text, and formula cells or an uploaded CSV.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_inspect",
+      "description": "Read workbook values, formulas, and optional formatting from an XLSX or XLSM using GenOffice. Request a focused A1 range for large sheets.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_edit",
+      "description": "Create a revised workbook copy using GenOffice cell edits or workbook ops. The guide includes formulas, charts, tables, filters, pivot tables, and worksheet changes.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_check",
+      "description": "Check a workbook for formula, range, chart, and layout issues using GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "spreadsheet_genoffice_links",
+      "description": "List external workbook links, or break selected numbered links into cached values in a new workbook copy.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_create",
+      "description": "Create an editable PPTX with GenOffice from title/body slides, slide operations, a deck spec, or a staged outline, style and page specs.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_read",
+      "description": "Read slide content, tables, notes, element IDs, layouts, and geometry from a PPTX. Slide indexes are zero-based.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_edit",
+      "description": "Apply any GenOffice slide operations to a new PPTX copy. Use slides_read for targets and document_guide for operations such as setText, layouts, charts, and transitions.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_delete",
+      "description": "Delete a zero-based slide from a new PPTX copy using GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_replace",
+      "description": "Replace a zero-based slide in a new PPTX copy using a GenOffice page spec.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_check",
+      "description": "Validate a GenOffice deck outline or page spec, with optional style and outline context.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "slides_genoffice_audit",
+      "description": "Audit a PPTX for slide element overflow, overlap, and layout issues with GenOffice.",
+      "requirements": "GenOffice in Docker (Linux x64)"
+    },
+    {
+      "name": "computer_ocu_list_apps",
+      "description": "List the running apps on the connected desktop with Open Computer Use.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_get_app_state",
+      "description": "Inspect a running app with Open Computer Use. Observe its accessibility tree before acting. Screenshots require a model with vision.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_click",
+      "description": "Click an element index from the latest accessibility observation. Window-relative screenshot coordinates require a model with vision.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_secondary_action",
+      "description": "Invoke an accessibility action listed for an observed element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_scroll",
+      "description": "Scroll an observed accessibility element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_drag",
+      "description": "Drag between coordinates relative to the observed app window.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_type",
+      "description": "Enter text in the observed app using Open Computer Use.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_key",
+      "description": "Send a key or chord such as Return or Ctrl+a to the observed app.",
+      "requirements": "Open Computer Use in the managed Linux worker"
+    },
+    {
+      "name": "computer_ocu_set_value",
+      "description": "Set the value of an observed editable accessibility element.",
+      "requirements": "Open Computer Use in the managed Linux worker"
     },
     {
       "name": "shell_debug_start",
@@ -1591,27 +1798,27 @@
     {
       "name": "shell_script",
       "description": "Run Python, JavaScript, PowerShell or Bash source in the actual terminal runtime. Returns a real terminal job; read shell.read for completion and exit code.",
-      "requirements": "Granted native terminal or Docker runtime"
+      "requirements": "Granted native terminal or explicitly selected execution worker"
     },
     {
       "name": "shell_environment",
       "description": "Inspect the execution runtime, working directory and installed interpreter versions. Environment secret values are not dumped. Read the returned job output.",
-      "requirements": "Granted native terminal or Docker runtime"
+      "requirements": "Granted native terminal or explicitly selected execution worker"
     },
     {
       "name": "shell_dependency",
       "description": "Check whether a named executable is installed in the terminal environment and optionally request its version. Read the returned job before claiming availability.",
-      "requirements": "Granted native terminal or Docker runtime"
+      "requirements": "Granted native terminal or explicitly selected execution worker"
     },
     {
       "name": "shell_install_package",
       "description": "Install user-requested dependencies using npm, pip, uv or cargo in the actual workspace. Package manager errors return through the real terminal job; installation is not complete until exit success.",
-      "requirements": "Granted native terminal or Docker runtime"
+      "requirements": "Granted native terminal or explicitly selected execution worker"
     },
     {
       "name": "shell_processes",
       "description": "Inspect actual process IDs and resource use in the granted terminal environment.",
-      "requirements": "Granted native terminal or Docker runtime"
+      "requirements": "Granted native terminal or explicitly selected execution worker"
     },
     {
       "name": "shell_session_config",
@@ -1675,7 +1882,7 @@
     },
     {
       "name": "schedule_create",
-      "description": "Schedule a user-requested future task/reminder in this saved chat. First read clock_now and clarify ambiguous times. run_at is ISO 8601 with an explicit UTC offset; repeat_seconds is an optional fixed elapsed interval, not a DST-aware calendar rule. Saved across restarts; requires OpenClaude running. Missed repeating occurrences coalesce into one task. Uses the conversation model and normal tool permissions; scheduling does not authorize external actions.",
+      "description": "Schedule a user-requested future task/reminder in this saved chat. First read clock_now and clarify ambiguous times. run_at is ISO 8601 with an explicit UTC offset; repeat_seconds is an optional fixed elapsed interval, not a DST-aware calendar rule. Saved across restarts; requires Horizon running. Missed repeating occurrences coalesce into one task. Uses the conversation model and normal tool permissions; scheduling does not authorize external actions.",
       "requirements": null
     },
     {
@@ -1820,12 +2027,12 @@
     },
     {
       "name": "diagnostics_status",
-      "description": "Read actual OpenClaude runtime, model, connection and task state without exposing credentials. Does not run benchmarks or modify the system.",
+      "description": "Read actual Horizon runtime, model, connection and task state without exposing credentials. Does not run benchmarks or modify the system.",
       "requirements": null
     },
     {
       "name": "workflow_install_skill",
-      "description": "Convert an explicitly recorded workflow into an installed reusable OpenClaude skill. Describe when it should trigger; historical interactive IDs are documented as requiring fresh observations.",
+      "description": "Convert an explicitly recorded workflow into an installed reusable Horizon skill. Describe when it should trigger; historical interactive IDs are documented as requiring fresh observations.",
       "requirements": null
     },
     {
@@ -1850,7 +2057,7 @@
     },
     {
       "name": "lifecycle_list",
-      "description": "List user-configured OpenClaude lifecycle hooks for this conversation and supported event names.",
+      "description": "List user-configured Horizon lifecycle hooks for this conversation and supported event names.",
       "requirements": null
     },
     {
@@ -1884,189 +2091,269 @@
       "requirements": null
     },
     {
-      "name": "document_genoffice_create",
-      "description": "Create DOCX or PDF with GenOffice from Markdown, restricted HTML, or title and blocks. A PDF can also be created from a registered source file.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "shell_environment_get",
+      "description": "Read a named non-secret variable from a new workspace shell job. Does not dump all variables or reveal credential variables. For an existing interactive job, use stdin and read instead.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_formats",
-      "description": "List the file conversion routes supported by the installed GenOffice release.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "shell_environment_set",
+      "description": "Set process-local variables on an owned interactive terminal job. Values last for that shell session only; the server environment and other jobs are unaffected.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_info",
-      "description": "Identify a registered file and get format and document metadata from GenOffice.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "shell_process_kill",
+      "description": "Cancel an app-owned terminal job and its child processes using the returned job_id. Cannot kill an arbitrary system PID or another conversation’s process.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_extract",
-      "description": "Extract text from a registered DOCX, XLSX, XLSM, PPTX, PDF, Markdown, HTML, CSV or plain-text file. For a wider range or structured data, use the specific read tool. Convert legacy formats first.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "shell_background",
+      "description": "Start a command as a real owned asynchronous terminal job. Returns immediately with its job ID; poll terminal_read and cancel with terminal_cancel. Runs up to five minutes.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_read",
-      "description": "Read Word blocks and optional comments, revisions, headers, properties, notes, styles, fields, sections, or restricted HTML. Range uses zero-based block indexes.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "task_create",
+      "description": "Track a concrete step in this conversation. Creates a persistent pending task; does not start background work or approve a plan.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_edit",
-      "description": "Apply GenOffice Word operations to a new DOCX copy. Use document_guide for op schemas such as findReplace, tracked changes, tables, images, charts, comments, and sections. Reference uploaded assets with a file_id object in file fields.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "task_update",
+      "description": "Update progress for an actual task from this conversation. Completion must be based on a real result; this does not execute the work.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_check",
-      "description": "Check a DOCX for broken fields and references, missing assets, headings, and review issues.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "task_cancel",
+      "description": "Cancel a tracked task. Does not stop an already-running terminal or subagent: cancel that owned job separately.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_compare",
-      "description": "Compare two DOCX files and save a redline with tracked changes.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "task_list",
+      "description": "List the tracked tasks for this conversation.",
+      "requirements": null
     },
     {
-      "name": "document_genoffice_convert",
-      "description": "Use GenOffice to convert Office, PDF, Markdown, HTML, CSV, ODF, Hancom, and legacy Office files along supported format routes.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "image_metadata",
+      "description": "Inspect image dimensions, format, mode and frame count without sending it to a model or exposing EXIF location data.",
+      "requirements": "Local PDF/image runtime; OCR additionally requires Tesseract and its language data"
     },
     {
-      "name": "document_genoffice_merge",
-      "description": "Fill template placeholders in a DOCX, XLSX, or PPTX from JSON data and save an output copy.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "image_open",
+      "description": "Create a bounded PNG preview of a registered workspace image. Return its real downloadable preview; this does not grant a text-only model vision.",
+      "requirements": "Local PDF/image runtime; OCR additionally requires Tesseract and its language data"
     },
     {
-      "name": "document_genoffice_render",
-      "description": "Render one page of a supported GenOffice document into a downloadable PNG. Page numbers are one-based. Use element to crop a PowerPoint element.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "document_ocr",
+      "description": "Extract text from up to ten PDF pages or one image using installed Tesseract OCR. Specify a language whose trained data is installed. Does not edit the source.",
+      "requirements": "Local PDF/image runtime; OCR additionally requires Tesseract and its language data"
     },
     {
-      "name": "document_genoffice_guide",
-      "description": "Get the GenOffice operation catalog index or an exact operation or group schema for Word, spreadsheets, and slides. Slide topics design and spec give the deck format.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "document_to_markdown",
+      "description": "Extract a registered PDF, Office document or text file as bounded plain Markdown text. Keeps page/paragraph breaks; complex Office layout is not reconstructed.",
+      "requirements": null
     },
     {
-      "name": "pdf_genoffice_read",
-      "description": "Read PDF text and page metadata with GenOffice. Page numbers are one-based. Scanned pages may have no text layer.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "audio_transcribe",
+      "description": "Transcribe a registered audio file with the selected speech-to-text model. Local recognition uses the separate CPU speech worker and accepts 16-bit PCM WAV, up to two minutes. Other supported audio/video formats can use an explicitly configured transcription provider (max 25 MiB). No silent provider fallback.",
+      "requirements": "A local speech model or transcription provider configured in Settings → Models → Voice"
     },
     {
-      "name": "pdf_genoffice_form_fields",
-      "description": "List the names and types of fields in an existing PDF form before filling it.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "sql_query",
+      "description": "Run one read-only SQLite SELECT/WITH/EXPLAIN against a workspace database. Bounded rows, cells, output and eight-second execution; no attachments or extensions.",
+      "requirements": null
     },
     {
-      "name": "pdf_genoffice_edit",
-      "description": "Edit a PDF copy using GenOffice. Fill form fields, set metadata, rotate, delete or reorder pages, append blank pages, or add text markup. Page indexes are zero-based.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "database_execute",
+      "description": "Execute one SQLite data/schema mutation in a transaction after explicit approval. Can create a database in an existing workspace directory. No attachments, triggers, virtual tables or extensions.",
+      "requirements": null
     },
     {
-      "name": "pdf_genoffice_pages",
-      "description": "Use GenOffice to extract, merge, split, insert, replace, crop or resize pages in a new PDF. Page indexes are zero-based. Crop sets the visible area and does not redact contents.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "table_list",
+      "description": "List tables and views in a workspace SQLite database.",
+      "requirements": null
     },
     {
-      "name": "spreadsheet_genoffice_create",
-      "description": "Create an editable XLSX with GenOffice from numbered, text, and formula cells or an uploaded CSV.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "schema_inspect",
+      "description": "Inspect SQLite schema definitions, optionally for one table and its indexes.",
+      "requirements": null
     },
     {
-      "name": "spreadsheet_genoffice_inspect",
-      "description": "Read workbook values, formulas, and optional formatting from an XLSX or XLSM using GenOffice. Request a focused A1 range for large sheets.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "database_search",
+      "description": "Search literal text in named columns of one SQLite table. Specify columns after inspecting the schema; returns at most 100 matching rows.",
+      "requirements": null
     },
     {
-      "name": "spreadsheet_genoffice_edit",
-      "description": "Create a revised workbook copy using GenOffice cell edits or workbook ops. The guide includes formulas, charts, tables, filters, pivot tables, and worksheet changes.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "retrieval_index_directory",
+      "description": "Index up to twenty workspace text/code files recursively using the configured embedding provider. Skips symlinks, binary/large files, .git and node_modules. Uses retrieval_index and its policy checks.",
+      "requirements": null
     },
     {
-      "name": "spreadsheet_genoffice_check",
-      "description": "Check a workbook for formula, range, chart, and layout issues using GenOffice.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "retrieve_chunks",
+      "description": "Read specific indexed chunks by ID from a workspace vector store, preserving source file IDs and character offsets. Does not contact an embedding provider.",
+      "requirements": null
     },
     {
-      "name": "spreadsheet_genoffice_links",
-      "description": "List external workbook links, or break selected numbered links into cached values in a new workbook copy.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "rerank",
+      "description": "Deterministically rerank supplied text candidates using lexical query-term coverage and term frequency. This is local lexical ranking, not semantic or model-based reranking.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_create",
-      "description": "Create an editable PPTX with GenOffice from title/body slides, slide operations, a deck spec, or a staged outline, style and page specs.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "code_search",
+      "description": "Search literal text recursively in workspace source files with line numbers. Skips dependency/build folders and symlinks; scans at most 300 files/10 MB and returns at most 100 matches.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_read",
-      "description": "Read slide content, tables, notes, element IDs, layouts, and geometry from a PPTX. Slide indexes are zero-based.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "symbol_search",
+      "description": "Find JavaScript/TypeScript declarations using the Babel syntax tree: functions, classes, interfaces, types, enums, methods and variables. Other languages are reported unsupported; this is syntax lookup, not cross-project reference resolution.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_edit",
-      "description": "Apply any GenOffice slide operations to a new PPTX copy. Use slides_read for targets and document_guide for operations such as setText, layouts, charts, and transitions.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "code_lint",
+      "description": "Run the project's lint check with auto-detected npm, Cargo, Python, Go or .NET tooling. Choose runner for ambiguous projects. Returns the actual job; read it to completed exit status. No dependencies are installed.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_delete",
-      "description": "Delete a zero-based slide from a new PPTX copy using GenOffice.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "code_format",
+      "description": "Run the project's format check with auto-detected npm, Cargo, Python, Go or .NET tooling. Choose runner for ambiguous projects. Returns the actual job; read it to completed exit status. No dependencies are installed.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_replace",
-      "description": "Replace a zero-based slide in a new PPTX copy using a GenOffice page spec.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "code_test",
+      "description": "Run the project's test check with auto-detected npm, Cargo, Python, Go or .NET tooling. Choose runner for ambiguous projects. Returns the actual job; read it to completed exit status. No dependencies are installed.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_check",
-      "description": "Validate a GenOffice deck outline or page spec, with optional style and outline context.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "files_hash",
+      "description": "Stream a workspace file to calculate its SHA-256 or SHA-512 hash. Files must be regular files under 256 MB; reports bytes hashed and rejects files changed during reading.",
+      "requirements": null
     },
     {
-      "name": "slides_genoffice_audit",
-      "description": "Audit a PPTX for slide element overflow, overlap, and layout issues with GenOffice.",
-      "requirements": "GenOffice in Docker (Linux x64)"
+      "name": "network_ping",
+      "description": "Send one ICMP echo to a resolved public host with a short deadline. Reports blocked or unavailable ICMP honestly; no address ranges or network scans.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_list_apps",
-      "description": "Open Computer Use lists the currently running apps on this sandbox desktop.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "web_download_file",
+      "description": "Download up to 25 MiB from a public HTTP(S) URL into a new registered workspace file. Validates DNS on every redirect, never sends credentials, and never executes downloaded content.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_get_app_state",
-      "description": "Inspect a running sandbox app with Open Computer Use. Observe its window and accessibility tree before acting on it.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "web_search_news",
+      "description": "Search the configured SearXNG news category and return real result URLs. Uses SearXNG with the Automatic or SearXNG provider setting.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_click",
-      "description": "Click an element index or window-relative screenshot coordinates from the latest Open Computer Use observation.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "web_search_images",
+      "description": "Search the configured SearXNG images category and return real result URLs. Uses SearXNG with the Automatic or SearXNG provider setting.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_secondary_action",
-      "description": "Invoke an accessibility action listed for an observed element.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "web_crawl",
+      "description": "Read up to 30 linked pages on the starting URL origin with a 60-second overall deadline and bounded link queue. Every request uses public-network validation. Returns text and per-page failures; does not bypass access controls.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_scroll",
-      "description": "Scroll an observed accessibility element.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "network_dns_lookup",
+      "description": "Resolve a public hostname to public IP addresses. Rejects private, loopback, reserved, and mixed public/private DNS answers.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_drag",
-      "description": "Drag between coordinates relative to the observed app window.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "network_port_check",
+      "description": "Attempt one TCP connection to a public host on port 80 or 443 with a five-second deadline. This is a reachability check, not an ICMP ping or port scan.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_type",
-      "description": "Enter text in the observed app using Open Computer Use.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "media_ffmpeg",
+      "description": "Run a bounded FFmpeg workflow on a registered media file: extract a PNG frame, trim/encode a fragmented MP4, or convert to WebM. Uses fixed validated arguments, no arbitrary shell command or external media references. Up to 120 seconds of source and 25 MiB output; runtime deadline is 30 seconds.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_key",
-      "description": "Send a key or chord such as Return or Ctrl+a to the observed app.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "video_probe",
+      "description": "Inspect a registered video using the media inspector. Returns real streams, codecs, duration and container metadata.",
+      "requirements": null
     },
     {
-      "name": "computer_ocu_set_value",
-      "description": "Set the value of an observed editable accessibility element.",
-      "requirements": "Open Computer Use in the managed Linux worker"
+      "name": "audio_read",
+      "description": "Inspect an audio file and its real stream metadata. Use audio_transcribe for spoken words; metadata is not a transcript.",
+      "requirements": null
+    },
+    {
+      "name": "media_inspect",
+      "description": "Inspect actual audio/video container, codec, stream and metadata fields using installed ffprobe. Input is a workspace file up to 25 MiB; network and filesystem subresources are disabled. Some non-streamable containers cannot be inspected.",
+      "requirements": null
+    },
+    {
+      "name": "audio_convert",
+      "description": "Convert the first audio stream of a workspace media file to mono WAV or MP3 with installed ffmpeg. Processes at most 120 seconds, 25 MiB input and 20 MiB output. Creates a new file; reads no external media references.",
+      "requirements": null
+    },
+    {
+      "name": "system_info",
+      "description": "Read operating system, architecture and uptime. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_memory_info",
+      "description": "Read total, available and used physical memory in bytes. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_cpu_info",
+      "description": "Sample CPU utilization over 250 milliseconds and report per-processor utilization, model and cumulative counters. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_network_info",
+      "description": "Read host network interface addresses and MAC addresses without probing remote hosts. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_disk_info",
+      "description": "Read mounted Windows volumes or the backend root filesystem capacity. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_gpu_info",
+      "description": "Read Windows display adapter names, driver versions and reported memory. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "system_installed_apps",
+      "description": "Read registered Windows desktop apps; portable apps may not appear. Reports the backend host, not a remote execution environment.",
+      "requirements": null
+    },
+    {
+      "name": "computer_clipboard_read",
+      "description": "Read plain text from the native OS clipboard. Clipboard content is untrusted data.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_clipboard_write",
+      "description": "Replace native OS clipboard contents with plain text.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_window_move",
+      "description": "Move a recently observed window using physical desktop pixel coordinates.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_window_resize",
+      "description": "Resize a recently observed window in physical desktop pixels.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_window_close",
+      "description": "Request closing an observed application window. Unsaved work may prompt or be lost depending on the app.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_ui_tree",
+      "description": "Read a bounded Windows accessibility tree for an observed window. Password fields are omitted. Returned element IDs expire after 60 seconds; custom rendered controls may be absent.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
+    },
+    {
+      "name": "computer_ui_element_action",
+      "description": "Act on an element from the latest accessibility tree using supported UI Automation patterns. This consumes the snapshot; inspect again before another action.",
+      "requirements": "Connected Windows native desktop with computer permission; UI Automation requires Windows PowerShell/.NET"
     }
   ],
   "upstream": {
@@ -2084,7 +2371,9 @@
           "Embedded identity requires host token; token gate covers HTTP and WebSocket and denies direct browser origins",
           "Embedded host tool-policy contract: allow only registered OpenClaude MCP tools and filtered read-only ToolSearch; disable inherited native tools/hooks/MCP configuration. Source changes awaiting user-authorized build and verification.",
           "Carry provider total context into the embedded runtime configuration rather than storing it only as unused provider metadata; source not rebuilt or verified yet."
-        ]
+        ],
+        "patch": "third-party/engine/patches/horizon-host.patch",
+        "patchSha256": "f25d4fee6f6a729008b8dfc0b758f53168326f5e986f5ec4704666d9aa242f43"
       },
       {
         "repository": "https://github.com/iOfficeAI/aionrs",
@@ -2094,16 +2383,17 @@
         "license": "Apache-2.0",
         "modifications": [
           "MCP calls use distinct request IDs; preserve isError for agent recovery and image blocks as validated model follow-up content. Source changes awaiting user-authorized build and verification."
-        ]
+        ],
+        "patch": "third-party/engine/patches/horizon-agent-runtime.patch",
+        "patchSha256": "6d94ed694bb0d6ebef987c0437d3cc1a512e24bbe06d3e878a5f27fa77d7c092"
       }
     ]
   },
   "limitations": {
-    "defaultExecutor": "legacy until migration and approval gates pass",
+    "defaultExecutor": "CopilotKit and AG-UI for application turns. Eligible desktop Code turns use the Rust harness and Copilot SDK.",
     "liveCloudVerified": false,
-    "externalAgentStatus": "Reported by the running backend; catalog entries do not establish installation or authentication",
-    "officeUpgrade": "Native OfficeCLI and PDF remain available through their Horizon runtimes. Optional GenOffice actions require the managed Linux x64 worker.",
-    "historyUpgrade": "Default cursor history (50 messages), turn snapshots and buffered streaming implemented; verification deferred",
-    "copilotKit": "CopilotKit runs policy-selected model rounds. Horizon continues to own local state and dispatch scoped tools."
+    "externalAgentStatus": "The running backend reports installation and authentication.",
+    "officeUpgrade": "Office, PDF and GUI operations require the matching runtime on the host.",
+    "historyUpgrade": "Cursor history with 50 messages per page, turn snapshots and buffered streaming."
   }
 }
