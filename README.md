@@ -93,7 +93,31 @@ npm run build
 node --import tsx server/web.ts
 ```
 
-Use `npm run lint`, `npm run typecheck`, `npm run test:platform-ui`, and `npm run test:contract` for source and behavior checks. Run `npm run check:tool-scenarios` to check the catalog against the registered schemas. The [native packaging workflow](.github/workflows/native-packages.yml) builds the platform installers, and `npm run inventory:ecosystem` regenerates the tool catalog and JSON inventory.
+Use `npm run lint`, `npm run typecheck`, `npm run test:platform-ui`, and `npm run test:contract` for source and behavior checks. Run `npm run check:tool-scenarios` to check the application’s registered schemas and `npm run inventory:ecosystem` to generate the 48-tool harness catalog and JSON inventory.
+
+### Build release installers
+
+Build Windows x64 on a local Windows host with Node.js 22, Rust with the MSVC toolchain, Go, and 7-Zip. Run these commands in PowerShell.
+
+```powershell
+npm ci
+node scripts/release/prepare-python.mjs
+$env:OPENCLAUDE_PYTHON_ROOT = Join-Path $PWD.Path '.local/redistributable-python/win32-x64/python'
+npm run package:native
+node scripts/release/verify-native-packages.mjs
+```
+
+Build Linux x64 in a local Ubuntu 24.04 environment with Node.js 22, Rust, and the [Linux desktop dependencies](.github/workflows/native-packages.yml). A local Ubuntu VM or container can provide that environment on Windows.
+
+```sh
+npm ci
+node scripts/release/prepare-python.mjs
+export OPENCLAUDE_PYTHON_ROOT="$PWD/.local/redistributable-python/linux-x64/python"
+npm run package:native
+node scripts/release/verify-native-packages.mjs
+```
+
+For macOS, select `macos` in the [native packaging workflow](.github/workflows/native-packages.yml). It builds the Apple Silicon packages on macOS 27 and launches Horizon from the DMG before uploading artifacts.
 
 ## Contributing and licensing
 
