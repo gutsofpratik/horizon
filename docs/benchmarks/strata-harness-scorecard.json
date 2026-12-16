@@ -1,0 +1,731 @@
+{
+  "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+  "baseline": "opencode",
+  "task_ids": [
+    "distinct-1",
+    "overlap-1",
+    "invoice-1",
+    "slug-1",
+    "windows-1",
+    "scores-1",
+    "distinct-3",
+    "overlap-3",
+    "invoice-3",
+    "slug-3",
+    "windows-3",
+    "scores-3"
+  ],
+  "metrics": {
+    "horizon": {
+      "attempts": 24,
+      "verified": 24,
+      "resolution_rate_pct": 100.0,
+      "tool_calls": 120,
+      "tool_successes": 68,
+      "tool_call_success_rate_pct": 56.666666666666664,
+      "tracked_tokens": 259884,
+      "token_tracked_verified": 12,
+      "tokens_per_verified_task": 21657.0,
+      "median_latency_ms": 14294.5,
+      "tasks": 12,
+      "repeated_verified": 12,
+      "reliability_pct": 100.0,
+      "harness_uplift_pp": 0.0,
+      "components_out_of_100": {
+        "resolution": 100.0,
+        "uplift": 50.0,
+        "tool_success": 56.666666666666664,
+        "token_efficiency": 26.71307198596297,
+        "latency": 65.29084612963028,
+        "reliability": 100.0
+      },
+      "score_out_of_100": 66.44509746370998
+    },
+    "claude": {
+      "attempts": 24,
+      "verified": 24,
+      "resolution_rate_pct": 100.0,
+      "tool_calls": 42,
+      "tool_successes": 36,
+      "tool_call_success_rate_pct": 85.71428571428571,
+      "tracked_tokens": 69423,
+      "token_tracked_verified": 12,
+      "tokens_per_verified_task": 5785.25,
+      "median_latency_ms": 9333.0,
+      "tasks": 12,
+      "repeated_verified": 12,
+      "reliability_pct": 100.0,
+      "harness_uplift_pp": 0.0,
+      "components_out_of_100": {
+        "resolution": 100.0,
+        "uplift": 50.0,
+        "tool_success": 85.71428571428571,
+        "token_efficiency": 100.0,
+        "latency": 100.0,
+        "reliability": 100.0
+      },
+      "score_out_of_100": 89.28571428571428
+    },
+    "opencode": {
+      "attempts": 24,
+      "verified": 24,
+      "resolution_rate_pct": 100.0,
+      "tool_calls": 58,
+      "tool_successes": 58,
+      "tool_call_success_rate_pct": 100.0,
+      "tracked_tokens": 296834,
+      "token_tracked_verified": 12,
+      "tokens_per_verified_task": 24736.166666666668,
+      "median_latency_ms": 17037.0,
+      "tasks": 12,
+      "repeated_verified": 12,
+      "reliability_pct": 100.0,
+      "harness_uplift_pp": 0.0,
+      "components_out_of_100": {
+        "resolution": 100.0,
+        "uplift": 50.0,
+        "tool_success": 100.0,
+        "token_efficiency": 23.38781945464468,
+        "latency": 54.780771262546224,
+        "reliability": 100.0
+      },
+      "score_out_of_100": 71.36143178619848
+    }
+  },
+  "instrumented_pass": {
+    "manifest": {
+      "stage": "cross-harness",
+      "thermal": "warm-server",
+      "runs": 1,
+      "task_ids": [
+        "distinct-1",
+        "overlap-1",
+        "invoice-1",
+        "slug-1",
+        "windows-1",
+        "scores-1",
+        "distinct-3",
+        "overlap-3",
+        "invoice-3",
+        "slug-3",
+        "windows-3",
+        "scores-3"
+      ],
+      "timeout_s": 100,
+      "corpus_sha256": "ea28d832f26c8b9cf0ac3ba4c12db37ddd87db4a387f182b91b5437382f12ea9",
+      "verifier_sha256": "27eb75ce30b5c3fbe0c155488335cd162f68c069f20ef0ebcc16bdd6ebaab30d",
+      "os": "Windows-11-10.0.26300-SP0",
+      "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "gpus": "NVIDIA GeForce RTX 5070, 12227, 621.47",
+      "ram_bytes": 34039824384,
+      "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+      "profile_sha256": null,
+      "files": [],
+      "runtime_files": [],
+      "strata_metrics": true
+    },
+    "binary_sha256": {
+      "horizon": "e7ee68c3f5e0b8e4510f0911e4d273bd5e8c0930de909c5133f6bd591d819ca6",
+      "claude": "1884bd6f1669c573bb158d6ccb9561fbd0f041f24eb67fa0897cca8c02c8c3fa",
+      "opencode": "d0861603553b7c5d247c7ade3b012cfada9214fd3d12b48dc43c64299e33b049"
+    },
+    "prompt_sha256": {
+      "distinct-1": "b75edf28f41f6c8fa12b87e4787ba342b51e9076f7112bdf1f94547aff12460c",
+      "overlap-1": "058572044bab4faa957ed20e61891b472cb1bbacc2af18504685c5e96c07c5b8",
+      "invoice-1": "76eacd25ecb61ea77000d13c734194fed30a3ee669943bb50e83020a7068909f",
+      "slug-1": "b86d012b0cd2dfba853218fa8c23097349820c0036a8c662eca8e8ac94a4e41f",
+      "windows-1": "95d5d223524ccf9ac01f27c1467b4a289c489441d82a5f8086027a8964eecec2",
+      "scores-1": "99c441e8af261c117e49ae0e38c3a547ec689873f2b6c14b03fda865cbcedfc5",
+      "distinct-3": "b75edf28f41f6c8fa12b87e4787ba342b51e9076f7112bdf1f94547aff12460c",
+      "overlap-3": "058572044bab4faa957ed20e61891b472cb1bbacc2af18504685c5e96c07c5b8",
+      "invoice-3": "a1ed058bf8d43267967a74456254c5cf645a0b12181af3d3d2b97b89a2b79759",
+      "slug-3": "b86d012b0cd2dfba853218fa8c23097349820c0036a8c662eca8e8ac94a4e41f",
+      "windows-3": "95d5d223524ccf9ac01f27c1467b4a289c489441d82a5f8086027a8964eecec2",
+      "scores-3": "99c441e8af261c117e49ae0e38c3a547ec689873f2b6c14b03fda865cbcedfc5"
+    },
+    "results": [
+      {
+        "task": "distinct-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 14373,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 17571,
+        "output_tokens": 1613,
+        "tool_calls": 9,
+        "tool_successes": 5
+      },
+      {
+        "task": "distinct-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 8041,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 4,
+        "prompt_tokens": 4159,
+        "output_tokens": 486,
+        "tool_calls": 3,
+        "tool_successes": 3
+      },
+      {
+        "task": "distinct-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 18257,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 6,
+        "prompt_tokens": 23860,
+        "output_tokens": 828,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "overlap-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 13919,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 4,
+        "prompt_tokens": 4804,
+        "output_tokens": 1268,
+        "tool_calls": 4,
+        "tool_successes": 3
+      },
+      {
+        "task": "overlap-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 13776,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 18689,
+        "output_tokens": 413,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "overlap-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 19602,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 9,
+        "prompt_tokens": 22770,
+        "output_tokens": 2280,
+        "tool_calls": 12,
+        "tool_successes": 9
+      },
+      {
+        "task": "invoice-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 25212,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 31549,
+        "output_tokens": 1630,
+        "tool_calls": 9,
+        "tool_successes": 9
+      },
+      {
+        "task": "invoice-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 15097,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 8,
+        "prompt_tokens": 21670,
+        "output_tokens": 1782,
+        "tool_calls": 13,
+        "tool_successes": 10
+      },
+      {
+        "task": "invoice-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 8665,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 3189,
+        "output_tokens": 525,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "slug-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 11948,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 9,
+        "prompt_tokens": 20143,
+        "output_tokens": 1233,
+        "tool_calls": 11,
+        "tool_successes": 6
+      },
+      {
+        "task": "slug-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 8035,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 2881,
+        "output_tokens": 481,
+        "tool_calls": 2,
+        "tool_successes": 2
+      },
+      {
+        "task": "slug-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 15447,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 6,
+        "prompt_tokens": 23405,
+        "output_tokens": 584,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "windows-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 8749,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 2945,
+        "output_tokens": 604,
+        "tool_calls": 2,
+        "tool_successes": 2
+      },
+      {
+        "task": "windows-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 21164,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 29298,
+        "output_tokens": 1280,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "windows-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 14338,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 10,
+        "prompt_tokens": 23411,
+        "output_tokens": 1503,
+        "tool_calls": 10,
+        "tool_successes": 5
+      },
+      {
+        "task": "scores-1",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 17878,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 28272,
+        "output_tokens": 790,
+        "tool_calls": 5,
+        "tool_successes": 5
+      },
+      {
+        "task": "scores-1",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 14941,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 10,
+        "prompt_tokens": 24035,
+        "output_tokens": 1682,
+        "tool_calls": 12,
+        "tool_successes": 5
+      },
+      {
+        "task": "scores-1",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 22679,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 15067,
+        "output_tokens": 2467,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "distinct-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 9822,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 14513,
+        "output_tokens": 845,
+        "tool_calls": 7,
+        "tool_successes": 4
+      },
+      {
+        "task": "distinct-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 14510,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 6786,
+        "output_tokens": 1354,
+        "tool_calls": 5,
+        "tool_successes": 3
+      },
+      {
+        "task": "distinct-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 20333,
+        "changed_files": [
+          "cleanup.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 8,
+        "prompt_tokens": 33563,
+        "output_tokens": 967,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "overlap-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 9259,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 2910,
+        "output_tokens": 589,
+        "tool_calls": 2,
+        "tool_successes": 2
+      },
+      {
+        "task": "overlap-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 16916,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 19012,
+        "output_tokens": 736,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "overlap-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 16326,
+        "changed_files": [
+          "intervals.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 10,
+        "prompt_tokens": 23862,
+        "output_tokens": 1681,
+        "tool_calls": 11,
+        "tool_successes": 5
+      },
+      {
+        "task": "invoice-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 15411,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 18775,
+        "output_tokens": 561,
+        "tool_calls": 5,
+        "tool_successes": 5
+      },
+      {
+        "task": "invoice-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 12800,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 8,
+        "prompt_tokens": 18351,
+        "output_tokens": 1227,
+        "tool_calls": 10,
+        "tool_successes": 6
+      },
+      {
+        "task": "invoice-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 7957,
+        "changed_files": [
+          "fees.py",
+          "invoice.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 3158,
+        "output_tokens": 495,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "slug-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 9133,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 9,
+        "prompt_tokens": 18352,
+        "output_tokens": 900,
+        "tool_calls": 8,
+        "tool_successes": 4
+      },
+      {
+        "task": "slug-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 12840,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 6,
+        "prompt_tokens": 7528,
+        "output_tokens": 1291,
+        "tool_calls": 6,
+        "tool_successes": 3
+      },
+      {
+        "task": "slug-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 14847,
+        "changed_files": [
+          "urls.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 18954,
+        "output_tokens": 616,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "windows-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 7508,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 2855,
+        "output_tokens": 400,
+        "tool_calls": 2,
+        "tool_successes": 2
+      },
+      {
+        "task": "windows-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 17869,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 6,
+        "prompt_tokens": 23538,
+        "output_tokens": 821,
+        "tool_calls": 4,
+        "tool_successes": 4
+      },
+      {
+        "task": "windows-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 20164,
+        "changed_files": [
+          "series.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 7,
+        "prompt_tokens": 16830,
+        "output_tokens": 2503,
+        "tool_calls": 8,
+        "tool_successes": 4
+      },
+      {
+        "task": "scores-3",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 13461,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 5,
+        "prompt_tokens": 18386,
+        "output_tokens": 307,
+        "tool_calls": 3,
+        "tool_successes": 3
+      },
+      {
+        "task": "scores-3",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 14251,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 9,
+        "prompt_tokens": 19805,
+        "output_tokens": 1322,
+        "tool_calls": 9,
+        "tool_successes": 5
+      },
+      {
+        "task": "scores-3",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 7569,
+        "changed_files": [
+          "leaderboard.py"
+        ],
+        "policy_rejections": 0,
+        "requests": 3,
+        "prompt_tokens": 2781,
+        "output_tokens": 400,
+        "tool_calls": 2,
+        "tool_successes": 2
+      }
+    ]
+  }
+}

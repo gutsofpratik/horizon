@@ -31,11 +31,21 @@
 
 ## Harness benchmark
 
-Horizon, Claude Code, and OpenCode each ran the same 12 Python repair tasks on local Qwen4-35B-A3B served by Strata. The score out of 100 is the percentage of tasks that passed verification.
+Horizon, Claude Code, and OpenCode each attempted the same 12 Python repair tasks twice on local Qwen4-35B-A3B through Strata. The overall score weights all six metrics equally. OpenCode is the uplift baseline.
 
-![Benchmark scores: all three harnesses scored 100 out of 100. Median times were 13.34 seconds for Horizon, 10.86 seconds for Claude Code, and 17.04 seconds for OpenCode.](docs/images/v2/harness-benchmark.png)
+![Six-metric benchmark scores: Horizon 66.4/100, Claude Code 89.3/100, OpenCode 71.4/100.](docs/images/v2/harness-scorecard.png)
 
-[Per-task results and methodology](docs/benchmarks/strata-harness-2026-12-16.md)
+| Metric | Horizon | Claude Code | OpenCode (baseline) |
+| --- | ---: | ---: | ---: |
+| Resolution rate | 100.0% (24/24) | 100.0% (24/24) | 100.0% (24/24) |
+| Harness uplift | 0.0 pp | 0.0 pp | 0.0 pp |
+| Tool call success rate | 56.7% (68/120) | 85.7% (36/42) | 100.0% (58/58) |
+| Token efficiency (tokens per verified task) | 21,657 | 5,785 | 24,736 |
+| Median execution latency | 14.29 s | 9.33 s | 17.04 s |
+| Reliability (task passed both runs) | 100.0% (12/12) | 100.0% (12/12) | 100.0% (12/12) |
+| **Six-metric score** | **66.4/100** | **89.3/100** | **71.4/100** |
+
+[Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard.md)
 
 ## What’s new in v2.0.0
 

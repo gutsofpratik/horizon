@@ -85,6 +85,8 @@ class Client:
             if state["status"] != "running":
                 events = list(self.replay(run_id))
                 models = [e["data"] for e in events if e["type"] == "metrics.model"]
+                tools_started = sum(e["type"] == "tool.started" for e in events)
+                tools_finished = [e["data"] for e in events if e["type"] == "tool.finished"]
                 result = state["result"]
                 return {
                     "run_id": run_id,
@@ -94,7 +96,9 @@ class Client:
                     "first_model_text_ms": next((m["first_text_ms"] for m in models if m["first_text_ms"] is not None), None),
                     "generation_ms": sum(m["duration_ms"] for m in models),
                     "retrieved_bytes": sum(e["data"].get("retrieved_bytes", 0) for e in events if e["type"] == "context.compiled"),
-                    "tool_failures": sum(e["type"] == "tool.finished" and not e["data"]["success"] for e in events),
+                    "tool_calls": max(tools_started, len(tools_finished)),
+                    "tool_successes": sum(tool["success"] for tool in tools_finished),
+                    "tool_failures": sum(not tool["success"] for tool in tools_finished),
                     "retries": sum(e["type"] == "run.recovery" for e in events),
                     "changed_files": result["changed_files"],
                     "reason": result["reason"],

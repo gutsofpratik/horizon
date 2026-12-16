@@ -29,9 +29,13 @@ BASE_PROMPT = (
 
 
 def claude_command(args, prompt):
+    output = (
+        ["--output-format", "stream-json", "--verbose"] if args.strata_metrics
+        else ["--output-format", "json"]
+    )
     return [
         str(args.claude), "-p", "--bare", "--strict-mcp-config", "--no-session-persistence",
-        "--model", args.model, "--permission-mode", "acceptEdits", "--output-format", "json",
+        "--model", args.model, "--permission-mode", "acceptEdits", *output,
         "--tools", "Read,Edit,Write,Glob,Grep", "--", prompt,
     ]
 
@@ -106,6 +110,41 @@ def run_horizon(repo, directory, task, prompt, args):
         client.close()
 
 
+def strata_totals(url):
+    """Snapshot Strata's cumulative counters after pending model work has settled."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with urlopen(url.removesuffix("/v1") + "/metrics", timeout=5) as response:
+            stats = json.load(response)
+        live = stats["live"]
+        if live["state"] == "idle" and live["queued"] == 0:
+            return stats["totals"]
+        time.sleep(0.1)
+    raise RuntimeError("Strata did not return to idle before the telemetry snapshot")
+
+
+def terminal_tool_counts(runner, stream):
+    calls = {}
+    for line in stream.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if runner == "opencode" and event.get("type") == "tool_use":
+            part = event["part"]
+            calls[part["id"]] = part["state"]["status"] == "completed"
+        if runner == "claude" and event.get("type") in ("assistant", "user"):
+            content = event.get("message", {}).get("content", [])
+            if not isinstance(content, list):
+                continue
+            for block in content:
+                if block.get("type") == "tool_use":
+                    calls.setdefault(block["id"], False)
+                elif block.get("type") == "tool_result":
+                    calls[block["tool_use_id"]] = not block.get("is_error", False)
+    return {"tool_calls": len(calls), "tool_successes": sum(calls.values())}
+
+
 def run_trial(runner, task, directory, args):
     directory.mkdir()
     repo, (check,) = fixture(task, directory)
@@ -115,14 +154,17 @@ def run_trial(runner, task, directory, args):
     if runner == "opencode":
         fixture_permissions(repo, args)
     prompt = f"{BASE_PROMPT}\n\n{task.prompt}"
+    initial_totals = strata_totals(args.url) if args.strata_metrics else None
     start = time.perf_counter()
     diagnostics = ""
+    tool_counts = {}
     try:
         if runner == "horizon":
             result = run_horizon(repo, directory, task, prompt, args)
             elapsed = round(1000 * (time.perf_counter() - start))
             runner_status = result["status"]
             diagnostics = json.dumps(result, ensure_ascii=False)
+            tool_counts = {key: result.get(key) for key in ("tool_calls", "tool_successes")}
         else:
             command = {"claude": claude_command, "opencode": opencode_command}[runner]
             process = subprocess.run(
@@ -134,14 +176,31 @@ def run_trial(runner, task, directory, args):
             elapsed = round(1000 * (time.perf_counter() - start))
             runner_status = f"exit_{process.returncode}"
             diagnostics = f"{process.stdout}\n{process.stderr}"
+            if args.strata_metrics:
+                tool_counts = terminal_tool_counts(runner, process.stdout)
     except subprocess.TimeoutExpired as error:
         elapsed = round(1000 * (time.perf_counter() - start))
         runner_status = "timeout"
-        diagnostics = str(error.stdout or "")
+        stream = error.stdout or b""
+        diagnostics = stream.decode("utf-8", errors="replace")
+        if args.strata_metrics and runner != "horizon":
+            tool_counts = terminal_tool_counts(runner, diagnostics)
     except (OSError, RuntimeError, queue.Empty) as error:
         elapsed = round(1000 * (time.perf_counter() - start))
         runner_status = "runner_error"
         diagnostics = str(error)
+    telemetry = {}
+    if initial_totals is not None:
+        final_totals = strata_totals(args.url)
+        if final_totals["since"] != initial_totals["since"]:
+            raise RuntimeError("Strata restarted during a trial")
+        telemetry = {
+            key: final_totals[key] - initial_totals[key]
+            for key in ("requests", "prompt_tokens", "output_tokens")
+        }
+        if any(value < 0 for value in telemetry.values()):
+            raise RuntimeError("Strata's token counters decreased during a trial")
+        telemetry.update(tool_counts)
     if args.logs:
         (args.logs / f"{task.id}-{runner}.txt").write_text(diagnostics, encoding="utf-8")
     try:
@@ -157,6 +216,7 @@ def run_trial(runner, task, directory, args):
         "task": task.id, "runner": runner, "verified": verified,
         "runner_status": runner_status, "elapsed_ms": elapsed, "changed_files": changed,
         "policy_rejections": diagnostics.lower().count("rejected: blocked by policy"),
+        **telemetry,
     }
 
 
@@ -172,6 +232,8 @@ def main():
     parser.add_argument("--context", type=int, default=131072)
     parser.add_argument("--report", required=True, type=lambda value: Path(value).resolve())
     parser.add_argument("--logs", type=lambda value: Path(value).resolve())
+    parser.add_argument("--strata-metrics", action="store_true",
+                        help="Collect token deltas from an otherwise idle Strata server and tool results")
     args = parser.parse_args()
     runners = tuple(args.runner or RUNNERS)
     task_ids = args.task or DEFAULT_TASKS
@@ -197,6 +259,7 @@ def main():
         },
         "results": [],
     }
+    report["manifest"]["strata_metrics"] = args.strata_metrics
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="horizon-cross-harness-") as staging:
