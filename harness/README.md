@@ -8,6 +8,8 @@ In Horizon, create or open a project linked to one local repository, select a co
 
 The Rust harness implements 48 tools across eight groups. The standalone harness can activate the 40 optional tools through discovery in later turns. [Tool names, groups, and descriptions](../docs/TOOL_CATALOG.md)
 
+The [Horizon Tools MCP package](https://github.com/gutsofpratik/Horizon-Tools) exposes the same tool definitions and handlers to external MCP clients. It starts the harness in workspace-bound tool mode with `--mcp-workspace`, which accepts direct tool calls without starting a model turn.
+
 ## Build the standalone harness
 
 Install stable Rust and the native compiler for your platform, then run these commands from the repository root.

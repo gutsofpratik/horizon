@@ -67,6 +67,7 @@ The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper
 | Use case | Where to start |
 | --- | --- |
 | Coding in a local repository | [48-tool harness catalog](docs/TOOL_CATALOG.md) and the [Rust harness README](harness/README.md) |
+| Use Horizon tools from another AI client | [Horizon Tools MCP package](https://github.com/gutsofpratik/Horizon-Tools) |
 | Word, Excel, PowerPoint, and PDF | [GenOffice and runtime integrations](docs/HORIZON_RUNTIME_INTEGRATIONS.md) |
 | Models, providers, and assistants | [Generated ecosystem inventory](docs/inventory/ecosystem.json) |
 | Source and platform requirements | [Desktop platform matrix](src-tauri/platform-requirements.json) |
