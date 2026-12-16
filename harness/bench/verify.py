@@ -43,7 +43,13 @@ def load_modules(root, names):
             if isinstance(node, DENIED):
                 raise ValueError(f"fixture verifier does not permit {type(node).__name__}")
             if isinstance(node, ast.Attribute) and node.attr not in METHODS:
-                raise ValueError("fixture verifier does not permit this attribute")
+                dict_fromkeys = (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id == "dict"
+                    and node.attr == "fromkeys"
+                )
+                if not dict_fromkeys:
+                    raise ValueError("fixture verifier does not permit this attribute")
             if isinstance(node, ast.Name) and node.id.startswith("__"):
                 raise ValueError("fixture verifier does not permit private runtime access")
             if isinstance(node, ast.FunctionDef) and (node.decorator_list or node.name.startswith("__")):

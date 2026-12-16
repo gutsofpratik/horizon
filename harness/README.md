@@ -37,3 +37,5 @@ Send one UTF-8 JSON-RPC 2.0 object per stdin line. Standard output carries one r
 | `skill.install`, `skill.list` | Install and list workspace skills. |
 
 For benchmark inputs and the verifier, see [the evaluation suite](bench/).
+
+See the [Windows Strata benchmark](../docs/benchmarks/strata-harness-2026-12-16.md) for the comparison with Claude Code and OpenCode.
