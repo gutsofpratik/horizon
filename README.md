@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Local-first AI for chat, coding, and documents.</strong><br>Use your own models, teach Horizon your workflow, and keep the work in one place.
+  <strong>Local AI for chat, coding, and documents.</strong><br>Download a model and start using it right inside Horizon.
 </p>
 
 <p align="center">
@@ -36,20 +36,25 @@ Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](
 
 ## What you can do
 
-| Chat with your choice of model | Edit and verify a repository |
+| Download and run local AI | Build features and fix bugs |
 | --- | --- |
-| [![Horizon model picker showing cloud and local model categories](docs/images/v2/model-menu.png)](docs/images/v2/model-menu.png) | [![Horizon Code conversation with an example edit summary and test results](docs/images/v2/code.png)](docs/images/v2/code.png) |
-| Draft, brainstorm, or analyze documents. Run a supported local model or connect a provider, then choose the model for each conversation. | Give Code a repository and a task. It finds relevant files, makes focused edits, and surfaces tool activity, check results, and approval requests. |
+| [![Horizon’s model library with models you can download and run locally](docs/images/v2/local-model-library.png)](docs/images/v2/local-model-library.png) | [![Horizon Code conversation with an example edit summary and test results](docs/images/v2/code.png)](docs/images/v2/code.png) |
+| Download a model from Horizon’s library and start using it in the same app. You can also connect a cloud model and switch between light and dark mode. [Model picker](docs/images/v2/model-menu.png) · [Dark mode](docs/images/v2/dark-mode.png) | Ask Horizon to add a feature, fix a bug, or write tests. See which files changed and what passed. |
 
-| Reuse skills and connect tools | Keep context together in Projects |
+| Search the web and write reports | Create documents and artifacts |
 | --- | --- |
-| [![Horizon plugin catalog with reusable skills and connectors](docs/images/v2/plugins.png)](docs/images/v2/plugins.png) | [![Horizon project with conversations, instructions, files, and memory controls](docs/images/v2/project.png)](docs/images/v2/project.png) |
-| Save recurring instructions and reference material as skills. Browse plugins and connect extra tools or services through MCP. | Keep related chats, files, repository context, and instructions in one project. Give the project its own memory when the work needs separate context. |
+| [![Horizon conversation with the activity sidebar and file shortcuts visible](docs/images/v2/activity-sidebar.png)](docs/images/v2/activity-sidebar.png) | [![Horizon showing a report artifact beside the chat that created it](docs/images/v2/artifacts.png)](docs/images/v2/artifacts.png) |
+| Find sources, compare answers, and turn the results into a report with references. | Turn a prompt, some notes, or a file into a first draft. Preview and export documents, slides, diagrams, and other work from your chat. |
 
-| Turn research into deliverables | Schedule recurring work |
+| Save time with plugins and skills | Keep your work organized |
 | --- | --- |
-| [![Horizon conversation with the activity sidebar and artifact shortcuts visible](docs/images/v2/activity-sidebar.png)](docs/images/v2/activity-sidebar.png) | [![Horizon Automations listing sample tasks and their schedules](docs/images/v2/automations.png)](docs/images/v2/automations.png) |
-| Limit research to relevant sources, follow activity, and work with documents, slides, and files beside the conversation. | Schedule a regular project brief or checklist. Preview future runs, choose the project and tools, and review run history. |
+| [![Horizon’s catalog of plugins, skills, and connectors](docs/images/v2/plugins.png)](docs/images/v2/plugins.png) | [![A Horizon project with its conversations, instructions, and files](docs/images/v2/project.png)](docs/images/v2/project.png) |
+| Add plugins for the tools you use and save your usual steps as a skill. Reuse them for reports, coding, or reviews. | Keep chats, files, and instructions for the same job in one project, ready when you come back. |
+
+| Automate repeat tasks | Split work across AI teams |
+| --- | --- |
+| [![Horizon Automations listing sample tasks and their schedules](docs/images/v2/automations.png)](docs/images/v2/automations.png) | [![Horizon Teams showing a planner, a reviewer, and their tasks](docs/images/v2/teams.png)](docs/images/v2/teams.png) |
+| Schedule weekly summaries, checklists, or follow-ups. Preview when they’ll run and look back at what happened. | Give several AI assistants different jobs, such as planning, writing, and reviewing. Follow their progress together. |
 
 ## Harness benchmark
 
