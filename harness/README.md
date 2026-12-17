@@ -1,4 +1,4 @@
-# Horizon v2.0.0 Code harness
+# Horizon Code harness
 
 The Rust harness runs repository tools, maintains run history, and supervises model requests. Horizon bundles it in the Windows, macOS, and Linux desktop packages.
 
@@ -40,4 +40,4 @@ Send one UTF-8 JSON-RPC 2.0 object per stdin line. Standard output carries one r
 
 For benchmark inputs and the verifier, see [the evaluation suite](bench/).
 
-See the [six-metric Strata scorecard](../docs/benchmarks/strata-harness-scorecard.md) and the [original Windows benchmark](../docs/benchmarks/strata-harness-2026-12-16.md) for the comparison with Claude Code and OpenCode.
+See the [30-task Strata scorecard](../docs/benchmarks/strata-harness-scorecard-2.0.1.md) and the [original Windows benchmark](../docs/benchmarks/strata-harness-2026-12-16.md) for the comparison with Claude Code and OpenCode.

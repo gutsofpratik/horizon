@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-x64_setup-A3482F?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg3djdIMHpNOSAwaDd2N0g5ek0wIDloN3Y3SDB6TTkgOWg3djdIOXoiLz48L3N2Zz4%3D" alt="Download the Windows x64 installer"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-x64_setup-A3482F?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg3djdIMHpNOSAwaDd2N0g5ek0wIDloN3Y3SDB6TTkgOWg3djdIOXoiLz48L3N2Zz4%3D" alt="Download the Windows x64 installer"></a>
   <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
   <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-x64_AppImage-A3482F?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download the Linux x64 AppImage"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0">All v2.0.0 downloads</a> ·
+  <a href="#install-horizon">Downloads</a> ·
   <a href="#harness-benchmark">Benchmark</a> ·
   <a href="docs/TOOL_CATALOG.md">Tool catalog</a> ·
   <a href="https://github.com/gutsofpratik/Horizon-Models">Horizon Models</a> ·
@@ -31,21 +31,25 @@
 
 ## Harness benchmark
 
-Horizon, Claude Code, and OpenCode each attempted the same 12 Python repair tasks twice on local Qwen4-35B-A3B through Strata. The overall score weights all six metrics equally. OpenCode is the uplift baseline.
+Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same local Qwen4-35B-A3B model served by Strata. The six metrics are weighted equally. OpenCode is the uplift baseline. Reliability uses the 12 tasks with a matched second attempt.
 
-![Six-metric benchmark scores: Horizon 66.4/100, Claude Code 89.3/100, OpenCode 71.4/100.](docs/images/v2/harness-scorecard.png)
+![Horizon scores 86.9 out of 100, Claude Code scores 72.9, and OpenCode scores 66.7.](docs/images/v2/harness-scorecard.png)
 
-| Metric | Horizon | Claude Code | OpenCode (baseline) |
+| Metric | Horizon 2.0.1 | Claude Code 2.1.348 | OpenCode 2.5.1 |
 | --- | ---: | ---: | ---: |
-| Resolution rate | 100.0% (24/24) | 100.0% (24/24) | 100.0% (24/24) |
-| Harness uplift | 0.0 pp | 0.0 pp | 0.0 pp |
-| Tool call success rate | 56.7% (68/120) | 85.7% (36/42) | 100.0% (58/58) |
-| Token efficiency (tokens per verified task) | 21,657 | 5,785 | 24,736 |
-| Median execution latency | 14.29 s | 9.33 s | 17.04 s |
-| Reliability (task passed both runs) | 100.0% (12/12) | 100.0% (12/12) | 100.0% (12/12) |
-| **Six-metric score** | **66.4/100** | **89.3/100** | **71.4/100** |
+| Resolution rate | 100.0% (30/30) | 100.0% (30/30) | 100.0% (30/30) |
+| Harness uplift | +0.0 pp | +0.0 pp | +0.0 pp |
+| Tool call success rate | 88.1% (52/59) | 76.6% (85/111) | 100.0% (140/140) |
+| Tokens per verified task | 4,318 | 5,832 | 24,922 |
+| Median execution latency | 2.75 s | 7.53 s | 8.39 s |
+| Reliability (passed both attempts) | 83.3% (10/12) | 100.0% (12/12) | 100.0% (12/12) |
+| **Six-metric score** | **86.9/100** | **72.9/100** | **66.7/100** |
 
-[Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard.md)
+[Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard-2.0.1.md)
+
+## What’s new in v2.0.1
+
+The coding harness supplies relevant source up front, trims tool replies sent back to the model, and uses file hashes already observed in the current turn to avoid redundant reads before an edit. It still rejects edits when the file has changed on disk.
 
 ## What’s new in v2.0.0
 
@@ -84,15 +88,15 @@ These are captures of the v2.0.0 shared interface in the web edition with demo d
 
 ## Install Horizon
 
-All three desktop builds are available on the [v2.0.0 release page](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0).
+Download [v2.0.1 for Windows](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1) or [v2.0.0 for macOS and Linux](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0).
 
 | Platform | Downloads | Installation |
 | --- | --- | --- |
-| Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
+| Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
 | macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
 | Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.zip) | Install the DEB with `sudo apt install ./Horizon-2.0.0-linux-x64.deb`, make the AppImage executable, or extract the ZIP and run `Start-Horizon.sh`. |
 
-Check downloads against the [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
+Check downloads against the SHA-256 checksums for [Windows](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/SHA256SUMS.txt) or [macOS and Linux](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
 
 The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper may require approval on first launch. If macOS blocks a verified download, follow [Apple’s guide to safely opening Mac apps](https://support.apple.com/en-us/102445).
 
