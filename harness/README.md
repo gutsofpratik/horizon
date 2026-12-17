@@ -40,4 +40,4 @@ Send one UTF-8 JSON-RPC 2.0 object per stdin line. Standard output carries one r
 
 For benchmark inputs and the verifier, see [the evaluation suite](bench/).
 
-See the [30-task Strata scorecard](../docs/benchmarks/strata-harness-scorecard-2.0.1.md) and the [original Windows benchmark](../docs/benchmarks/strata-harness-2026-12-16.md) for the comparison with Claude Code and OpenCode.
+See the [30-task harness scorecard](../docs/benchmarks/strata-harness-scorecard-2.0.1.md) and the [original Windows benchmark](../docs/benchmarks/strata-harness-2026-12-16.md) for the comparison with Claude Code and OpenCode.

@@ -32,7 +32,7 @@
 
 Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
 
-**Horizon 2.0.1 passed 30/30 coding tasks and scored 86.9/100** in the six-metric Strata benchmark. On that workload, Horizon used **26% fewer tokens per verified task** and finished a median task **2.7× as fast as Claude Code** on the same local model. Horizon passed both attempts on **10/12** repeat tasks. [See all six metrics](#harness-benchmark)
+**Horizon 2.0.1 passed 30/30 coding tasks and scored 86.9/100** in the six-metric harness benchmark. On that workload, Horizon used **26% fewer tokens per verified task** and finished a median task **2.7× as fast as Claude Code** on the same local model. Horizon passed both attempts on **10/12** repeat tasks. [See all six metrics](#harness-benchmark)
 
 ## What you can do
 
@@ -58,7 +58,7 @@ Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](
 
 ## Harness benchmark
 
-Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same local Qwen4-35B-A3B model served by Strata. The six metrics are weighted equally. OpenCode is the uplift baseline. Reliability uses the 12 tasks with a matched second attempt.
+Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same local Qwen4-35B-A3B model. The six metrics are weighted equally. OpenCode is the uplift baseline. Reliability uses the 12 tasks with a matched second attempt.
 
 ![Horizon scores 86.9 out of 100, Claude Code scores 72.9, and OpenCode scores 66.7.](docs/images/v2/harness-scorecard.png)
 
