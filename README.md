@@ -135,7 +135,11 @@ Use `npm run lint`, `npm run typecheck`, `npm run test:platform-ui`, and `npm ru
 
 ### Build release installers
 
-Build Windows x64 on a local Windows host with Node.js 22, Rust with the MSVC toolchain, Go, and 7-Zip. Run these commands in PowerShell.
+Push a stable version tag such as `v2.0.2` from `main` after setting the matching app version. GitHub builds the Windows x64 setup and portable ZIP, the Linux x64 DEB, AppImage and portable ZIP, and the Apple Silicon DMG and ZIP. It publishes the release after all packages pass verification, with a checksum file and signed Windows update metadata. [Desktop release workflow](.github/workflows/publish-desktop.yml)
+
+Run the same workflow manually to build all three platforms and download the artifacts without publishing a release.
+
+To build Windows x64 locally for development, use Node.js 22, Rust with the MSVC toolchain, Go, and 7-Zip. Run these commands in PowerShell.
 
 ```powershell
 npm ci

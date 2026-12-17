@@ -1,5 +1,10 @@
 name: Windows release packages
 on:
+  workflow_call:
+    inputs:
+      allow_unsigned:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       unsigned_preview:
@@ -11,31 +16,91 @@ permissions:
 jobs:
   package:
     runs-on: windows-latest
+    timeout-minutes: 90
     env:
       OPENCLAUDE_SIGN_CERT_SHA1: ${{ vars.OPENCLAUDE_SIGN_CERT_SHA1 }}
       OPENCLAUDE_SIGNTOOL: ${{ vars.OPENCLAUDE_SIGNTOOL }}
       OPENCLAUDE_SIGN_DLIB: ${{ vars.OPENCLAUDE_SIGN_DLIB }}
       OPENCLAUDE_SIGN_METADATA: ${{ vars.OPENCLAUDE_SIGN_METADATA }}
-      OPENCLAUDE_UPDATE_PRIVATE_KEY: ${{ secrets.OPENCLAUDE_UPDATE_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.22.3'
+          node-version: '22'
           cache: npm
-      - name: Install Rust
-        shell: pwsh
-        run: rustup toolchain install 1.97.1 --profile minimal --no-self-update
-      - name: Select Rust
-        run: rustup default 1.97.1
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
       - run: npm ci
       - name: Build installer and portable ZIP
         shell: pwsh
         run: |
-          if ('${{ inputs.unsigned_preview }}' -eq 'true') {
-            npm run release:package -- --unsigned
-          } else {
-            npm run release:package
+          $options = @('--defer-update-manifest')
+          $hasSigning = $env:OPENCLAUDE_SIGN_CERT_SHA1 -or $env:OPENCLAUDE_SIGN_DLIB -or $env:OPENCLAUDE_SIGN_METADATA
+          if ('${{ inputs.unsigned_preview }}' -eq 'true' -or ('${{ inputs.allow_unsigned }}' -eq 'true' -and -not $hasSigning)) {
+            $options += '--unsigned'
+          }
+          npm run release:package -- @options
+          exit $LASTEXITCODE
+      - name: Verify Windows packages
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = Get-Item "release/Horizon-$version-windows-x64-setup.exe"
+          if ($setup.VersionInfo.FileVersion -ne $version) { throw 'Incorrect installer version' }
+          $portable = "release/Horizon-$version-windows-x64-portable.zip"
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $portable).Path)
+          try {
+            foreach ($name in @('Horizon.exe', 'WebView2Loader.dll', 'backend/server.mjs', 'backend/engine/horizon-harness.exe')) {
+              if ($null -eq $zip.GetEntry($name)) { throw "Portable build is missing $name" }
+            }
+          } finally { $zip.Dispose() }
+          & "$env:ProgramFiles/7-Zip/7z.exe" t -bsp0 $portable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $listing = (& "$env:ProgramFiles/7-Zip/7z.exe" l -r $setup.FullName) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $listing -notmatch 'horizon-backend\.7z' -or $listing -notmatch 'horizon-extract\.exe') {
+            throw 'The Windows installer is missing its backend payload'
+          }
+      - name: Smoke-test the packaged Windows backend
+        shell: pwsh
+        run: |
+          $stage = @(Get-ChildItem release -Directory -Force -Filter '.openclaude-stage-*')
+          if ($stage.Count -ne 1) { throw 'Expected one Windows release stage' }
+          $backend = Join-Path $stage[0].FullName 'backend'
+          $scratch = Join-Path $env:RUNNER_TEMP 'horizon-packaged-smoke'
+          $null = New-Item -ItemType Directory -Path $scratch -Force
+          $env:PORT = '39001'
+          $env:OPENCLAUDE_DESKTOP_OWNED = '1'
+          $env:OPENCLAUDE_HOST_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+          $env:OPENCLAUDE_DATA_DIR = Join-Path $scratch 'data'
+          $env:HORIZON_PROFILE_REGISTRY = Join-Path $scratch 'profiles.json'
+          $env:HORIZON_PROFILES_ROOT = Join-Path $scratch 'profiles'
+          $env:OPENCLAUDE_BUNDLED_PYTHON = Join-Path $backend 'python'
+          $env:OPENCLAUDE_PYTHON = Join-Path $backend 'python/python.exe'
+          $process = Start-Process -FilePath (Join-Path $backend 'node/node.exe') -ArgumentList 'server.mjs' -WorkingDirectory $backend -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $scratch 'stdout.log') -RedirectStandardError (Join-Path $scratch 'stderr.log')
+          try {
+            $origin = 'http://127.0.0.1:39001'
+            $health = $null
+            $deadline = [DateTime]::UtcNow.AddSeconds(75)
+            while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+              try { $health = Invoke-RestMethod "$origin/api/health" -TimeoutSec 2 -NoProxy } catch {}
+              if ($health) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            if ($health.app -ne 'Horizon' -or $health.status -ne 'ok' -or $health.version -ne $version -or -not $health.desktopOwned) {
+              Get-Content (Join-Path $scratch 'stderr.log') -Tail 20
+              throw 'The packaged Windows backend did not start'
+            }
+            $page = Invoke-WebRequest "$origin/desktop/" -TimeoutSec 5 -NoProxy
+            if ($page.Content -notmatch 'id="root"') { throw 'The packaged desktop frontend is missing' }
+            $headers = @{ Authorization = "Bearer $env:OPENCLAUDE_HOST_TOKEN" }
+            $null = Invoke-RestMethod "$origin/api/desktop/shutdown" -Method Post -Headers $headers -ContentType 'application/json' -Body '{}' -TimeoutSec 5 -NoProxy
+            if (-not $process.WaitForExit(10000) -or $process.ExitCode -ne 0) { throw 'The packaged backend did not shut down cleanly' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
       - uses: actions/upload-artifact@v4
         with:
@@ -44,5 +109,4 @@ jobs:
             release/*-setup.exe
             release/*-portable.zip
             release/SHA256SUMS.txt
-            release/update.json
           if-no-files-found: error

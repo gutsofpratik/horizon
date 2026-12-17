@@ -5,7 +5,7 @@ import {bundleWindowsComputerUse,bundleWindowsGenOffice} from './windows-tool-pa
 import {writeUpdateManifest} from './update-manifest.mjs';
 import {signingConfig,signRelease} from './signing.mjs';
 import {build} from 'esbuild';
-import {mkdir,mkdtemp,cp,readFile,writeFile,readdir,stat,access,rm,symlink,unlink,rename} from 'node:fs/promises';
+import {mkdir,mkdtemp,cp,readFile,writeFile,readdir,stat,access,rm,rename} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {join,resolve,dirname,basename} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -36,6 +36,7 @@ if(stageOption){
 }
 if(!process.argv.includes('--skip-build')){
  await run(process.execPath,[npm,'run','build:engine']);await run(process.execPath,[npm,'run','build']);await run(process.execPath,[npm,'run','build:desktop']);
+ await run('cargo',['build','--locked','--release','--features','copilot','--manifest-path',join(root,'harness/Cargo.toml'),'--target-dir',target]);
  const nativeBuild=join(process.env.PUBLIC??'C:/Users/Public','HorizonReleaseBuild-'+version);await mkdir(join(nativeBuild,'src-tauri'),{recursive:true});
  for(const file of ['src','capabilities','permissions','icons','Cargo.toml','Cargo.lock','build.rs','tauri.conf.json'])await cp(join(root,'src-tauri',file),join(nativeBuild,'src-tauri',file),{recursive:true});
  await cp(join(root,'dist-desktop'),join(nativeBuild,'dist-desktop'),{recursive:true});
@@ -44,22 +45,21 @@ if(!process.argv.includes('--skip-build')){
  await mkdir(join(nativeBuild,'runtime/worker'),{recursive:true});
  for(const file of ['page-diagnostics.js','page-advanced.js'])await cp(join(root,'runtime/worker',file),join(nativeBuild,'runtime/worker',file));
  const flags=[...(process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f')??[]),'--remap-path-prefix='+homedir()+'=/build'].join('\x1f');
- await run('cargo',['build','--release','--manifest-path',join(nativeBuild,'src-tauri/Cargo.toml')],{env:{...process.env,CARGO_ENCODED_RUSTFLAGS:flags,CARGO_TARGET_DIR:target}});
+ await run('cargo',['build','--locked','--release','--features','tauri/custom-protocol','--manifest-path',join(nativeBuild,'src-tauri/Cargo.toml')],{env:{...process.env,CARGO_ENCODED_RUSTFLAGS:flags,CARGO_TARGET_DIR:target}});
 }
 await cp(join(target,'release/claude-local-desktop.exe'),join(stage,'Horizon.exe'));await writeFile(join(stage,'WebView2Loader.dll'),await readWindowsLoader(join(target,'release'),'x64'));
 await mkdir(join(backend,'node'),{recursive:true});await cp(process.execPath,join(backend,'node/node.exe'));
 await cp(join(dirname(process.execPath),'LICENSE'),join(backend,'node/LICENSE'));
 await mkdir(join(backend,'engine'),{recursive:true});await cp(join(root,'.local/components/agent-backend'),join(backend,'engine'),{recursive:true});await mkdir(join(backend,'vendor'),{recursive:true});await cp(join(root,'vendor/upstream-lock.json'),join(backend,'vendor/upstream-lock.json'));
-const result=await build({entryPoints:['server/desktop.ts'],bundle:true,packages:'external',platform:'node',target:'node22',format:'esm',outfile:join(backend,'server.mjs'),metafile:true,sourcemap:false});
+await cp(join(target,'release/horizon-harness.exe'),join(backend,'engine/horizon-harness.exe'));
+await build({entryPoints:['server/desktop.ts'],bundle:true,packages:'external',platform:'node',target:'node22',format:'esm',outfile:join(backend,'server.mjs'),sourcemap:false});
 await build({entryPoints:['scripts/release/setup-runtime.ts'],bundle:true,packages:'external',platform:'node',target:'node22',format:'esm',outfile:join(backend,'setup-runtime.mjs'),sourcemap:false});
-const pkg=JSON.parse(await readFile('package.json','utf8')),dependencies={};
-const externalPackages=Object.values(result.metafile.outputs).flatMap(output=>output.imports.filter(item=>item.external&&!item.path.startsWith('node:')&&!item.path.startsWith('.')).map(item=>item.path.split('/').slice(0,item.path.startsWith('@')?2:1).join('/')));
-for(const name of new Set(externalPackages)){
- if(!(name in pkg.dependencies))continue;
- dependencies[name]=JSON.parse(await readFile(join(root,'node_modules',name,'package.json'),'utf8')).version;
-}
-await writeFile(join(backend,'package.json'),JSON.stringify({name:'horizon-desktop-backend',version,private:true,type:'module',license:'MIT',dependencies},null,2)+'\n');
-await run(process.execPath,[npm,'install','--omit=dev','--ignore-scripts','--no-audit','--no-fund'],{cwd:backend});
+const pkg=JSON.parse(await readFile('package.json','utf8'));
+delete pkg.workspaces;
+pkg.scripts={};
+await writeFile(join(backend,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+await cp('package-lock.json',join(backend,'package-lock.json'));
+await run(process.execPath,[npm,'ci','--omit=dev','--ignore-scripts','--workspaces=false','--no-audit','--no-fund'],{cwd:backend});
 for(const path of ['runtime','dist','dist-desktop'])await cp(path,join(backend,path),{recursive:true,filter:path=>!/(?:__pycache__|\.pyc$|train_lora\.py$|train_qlora\.py$|qlora\.py$)/.test(path)});
 await Promise.all([
  bundleWindowsComputerUse({root,backend,arch:'x64',run}),
@@ -118,7 +118,6 @@ const installer=join(out,'Horizon-'+version+'-windows-x64-setup.exe');
 const portable=join(out,'Horizon-'+version+'-windows-x64-portable.zip');
 const signingDefines=signing.mode==='unsigned'?[]:['/DSIGN_SCRIPT='+resolve('scripts/release/Sign-Release.ps1')];
 const archiveDir=await mkdtemp(join(out,'.horizon-archive-'));
-const portableRoot=join(archiveDir,'Horizon');
 try{
  const system7z=join(process.env.ProgramFiles??'C:/Program Files','7-Zip','7z.exe');
  const archiver=await access(system7z).then(()=>system7z,()=> '7z.exe');
@@ -134,19 +133,17 @@ try{
  // The standalone extractor handles ZIP64 and long Windows skill paths.
  const archive=join(archiveDir,'backend.7z');
  const portableTemp=join(archiveDir,'portable.zip');
- await symlink(stage,portableRoot,'junction');
  const results=await Promise.allSettled([
   (async()=>{
    await run(archiver,['a','-t7z','-mx=3','-mmt=8',archive,'backend'],{cwd:stage});
    await run(makensis,['/V2','/DSTAGE='+stage,'/DOUTFILE='+installer,'/DVERSION='+version,'/DSETUP_ICON='+resolve('src-tauri/icons/icon.ico'),'/DBACKEND_ARCHIVE='+archive,'/DARCHIVE_EXTRACTOR='+extractor,...signingDefines,resolve('installer/Horizon.nsi')]);
   })(),
-  run(archiver,['a','-tzip','-mx=5',portableTemp,'Horizon'],{cwd:archiveDir})
+  run(archiver,['a','-tzip','-mx=5',portableTemp,'backend','Horizon.exe','WebView2Loader.dll','README.md','LICENSE','THIRD_PARTY_NOTICES.md','Setup-Dependencies.ps1','Setup-Dependencies.cmd'],{cwd:stage})
  ]);
  const failure=results.find(result=>result.status==='rejected');
  if(failure)throw failure.reason;
  await rename(portableTemp,portable);
 }finally{
- await unlink(portableRoot).catch(error=>{if(error.code!=='ENOENT')throw error;});
  await rm(archiveDir,{recursive:true,force:true});
 }
 await signRelease(installer,signing);
@@ -158,5 +155,5 @@ for(const file of [installer,portable]){
 }
 await writeFile(join(out,'SHA256SUMS.txt'),checksums);
 console.log(JSON.stringify({stage,installer,portable,checksums:join(out,'SHA256SUMS.txt')}));
-if(signing.mode!=='unsigned')await writeUpdateManifest(out,version);
+if(signing.mode!=='unsigned'&&!process.argv.includes('--defer-update-manifest'))await writeUpdateManifest(out,version);
 }

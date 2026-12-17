@@ -1,0 +1,111 @@
+name: Build and publish Horizon desktop
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horizon-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate version and tag
+        id: validate
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$version" == "$(node -p "require('./src-tauri/tauri.conf.json').version")" ]]
+          [[ "$version" == "$(python -c 'import tomllib; print(tomllib.load(open("src-tauri/Cargo.toml","rb"))["package"]["version"])')" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/release.yml
+    with:
+      allow_unsigned: true
+
+  linux:
+    needs: version
+    uses: ./.github/workflows/native-packages.yml
+    with:
+      platform: linux
+
+  macos:
+    needs: version
+    uses: ./.github/workflows/native-packages.yml
+    with:
+      platform: macos
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [version, windows, linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Prepare release files and checksums
+        shell: bash
+        run: |
+          mkdir upload
+          stage() {
+            local file="$1" name="$2" matches=()
+            mapfile -d '' matches < <(find artifacts -type f -name "$file" -print0)
+            [[ "${#matches[@]}" -eq 1 ]]
+            cp -- "${matches[0]}" "upload/$name"
+          }
+          stage "Horizon-$VERSION-windows-x64-setup.exe" "Horizon-$VERSION-windows-x64-setup.exe"
+          stage "Horizon-$VERSION-windows-x64-portable.zip" "Horizon-$VERSION-windows-x64-portable.zip"
+          stage "Horizon_${VERSION}_amd64.deb" "Horizon-$VERSION-linux-x64.deb"
+          stage "Horizon_${VERSION}_amd64.AppImage" "Horizon-$VERSION-linux-x64.AppImage"
+          stage "Horizon-$VERSION-linux-x64.zip" "Horizon-$VERSION-linux-x64.zip"
+          stage "Horizon_${VERSION}_aarch64.dmg" "Horizon-$VERSION-macos-arm64.dmg"
+          stage "Horizon-$VERSION-darwin-arm64.zip" "Horizon-$VERSION-darwin-arm64.zip"
+          (cd upload && sha256sum Horizon-* > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+      - name: Sign Windows update metadata
+        env:
+          OPENCLAUDE_UPDATE_PRIVATE_KEY: ${{ secrets.OPENCLAUDE_UPDATE_PRIVATE_KEY }}
+        run: |
+          node --input-type=module -e 'import { writeUpdateManifest } from "./scripts/release/update-manifest.mjs"; await writeUpdateManifest("upload", process.env.VERSION);'
+      - name: Publish verified assets together
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json isDraft > current-release.json; then
+            jq -e '.isDraft' current-release.json >/dev/null
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Horizon $GITHUB_REF_NAME"
+          fi
+          gh release upload "$GITHUB_REF_NAME" upload/* --clobber
+          gh release view "$GITHUB_REF_NAME" --json assets > remote-assets.json
+          for path in upload/*; do
+            digest="$(sha256sum "$path" | cut -d' ' -f1)"
+            jq -e --arg name "${path##*/}" --arg sha "sha256:$digest" \
+              '.assets[] | select(.name == $name and .digest == $sha)' remote-assets.json >/dev/null
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false
