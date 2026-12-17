@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-x64_setup-A3482F?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg3djdIMHpNOSAwaDd2N0g5ek0wIDloN3Y3SDB6TTkgOWg3djdIOXoiLz48L3N2Zz4%3D" alt="Download the Windows x64 installer"></a>
-  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
   <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-x64_AppImage-A3482F?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download the Linux x64 AppImage"></a>
 </p>
 
@@ -83,15 +83,15 @@ The Code harness supplies relevant source early, reuses file hashes already obse
 
 ## Install Horizon
 
-Download the desktop build for your platform. [Horizon v2.0.1 release](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1)
+Get [v2.0.1 for Windows and Linux](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1). The [previous macOS build](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0) is available while the v2.0.1 macOS build runs.
 
 | Platform | Downloads | Installation |
 | --- | --- | --- |
 | Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
-| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
+| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
 | Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.zip) | Install the DEB with `sudo apt install ./Horizon-2.0.1-linux-x64.deb`, make the AppImage executable, or extract the ZIP and run `Start-Horizon.sh`. |
 
-Check downloads against the [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
+Check downloads against the [Windows and Linux checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/SHA256SUMS.txt) or the [macOS checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
 
 The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper may require approval on first launch. If macOS blocks a verified download, follow [Apple’s guide to safely opening Mac apps](https://support.apple.com/en-us/102445).
 

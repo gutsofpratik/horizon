@@ -108,7 +108,8 @@ def main():
         "verifier_image": image, "results": [],
     }
     with tempfile.TemporaryDirectory(prefix="horizon-stress-") as workspace:
-        for index, (file_count, padding) in enumerate(((250, 0), (1500, 220), (3000, 680)), start=1):
+        scenarios = ((250, 0), (1500, 220), (3000, 680), (8000, 1800))
+        for index, (file_count, padding) in enumerate(scenarios, start=1):
             row = run_case(args, image, Path(workspace), file_count, padding, index)
             report["results"].append(row)
             args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
