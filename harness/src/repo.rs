@@ -735,7 +735,7 @@ pub(crate) fn mentioned_paths(prompt: &str) -> Vec<String> {
         .map(|word| word.trim_end_matches('.').trim_start_matches("./"))
         .filter(|word| word.contains('.') || word.contains('/') || word.contains('\\'))
         .filter(|word| !word.is_empty() && word.len() <= 512)
-        .map(|word| word.replace('\\', "/").to_ascii_lowercase())
+        .map(|word| word.replace('\\', "/"))
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .take(64)
@@ -777,6 +777,7 @@ pub(crate) struct RetrievedContext {
     pub hashes: BTreeMap<String, ObservedSource>,
 }
 
+#[derive(Clone)]
 pub(crate) struct ObservedSource {
     pub hash: String,
     pub complete: bool,
@@ -793,14 +794,36 @@ pub(crate) fn context(
         return Ok(RetrievedContext::default());
     }
     let mut matches = Vec::new();
+    let explicit = mentioned_paths
+        .iter()
+        .filter(|path| {
+            !path.split('/').any(|part| {
+                part.starts_with('.') || matches!(part, "node_modules" | "target" | "dist")
+            }) && resolve(root, Path::new(path), false)
+                .is_ok_and(|file| file.is_file())
+        })
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let mentioned_lower = mentioned_paths
+        .iter()
+        .map(|path| path.to_lowercase())
+        .collect::<Vec<_>>();
     let mut read_budget = 2usize * 1024 * 1024;
-    for full in files(root).take(6000) {
+    let scan_limit = if !explicit.is_empty() && explicit.len() == mentioned_paths.len() {
+        0
+    } else {
+        6000
+    };
+    for full in files(root).take(scan_limit) {
         if cancel.is_cancelled() {
             break;
         }
         let path = relative(root, &full)?;
         let lower = path.to_lowercase();
-        let exact_mention = mentioned_paths.iter().any(|mentioned| {
+        if explicit.contains(&path) {
+            continue;
+        }
+        let exact_mention = mentioned_lower.iter().any(|mentioned| {
             lower == *mentioned
                 || lower
                     .strip_suffix(mentioned.as_str())
@@ -840,10 +863,8 @@ pub(crate) fn context(
         }
     }
     matches.sort();
-    let seeds = matches
-        .into_iter()
+    let seeds = explicit.into_iter().chain(matches.into_iter().map(|(_, path)| path))
         .take(5)
-        .map(|(_, path)| path)
         .collect::<Vec<_>>();
     let mut result = RetrievedContext::default();
     let mut included = std::collections::BTreeSet::new();
@@ -859,9 +880,30 @@ pub(crate) fn context(
         let complete = text.len() <= 2500;
         let coverage = if complete { "full file" } else { "preview" };
         let digest = hash(&text);
+        let excerpt = if complete {
+            text.clone()
+        } else {
+            let lines = text.lines().collect::<Vec<_>>();
+            let location = lines.iter().position(|line| {
+                let trimmed = line.trim_start();
+                let Some(declaration) = trimmed.strip_prefix("def ").or_else(|| trimmed.strip_prefix("async def ")) else {
+                    return false;
+                };
+                let name = declaration.split('(').next().unwrap_or_default();
+                words.iter().any(|word| word.eq_ignore_ascii_case(name))
+            });
+            match location {
+                Some(line) => {
+                    let start = line.saturating_sub(2);
+                    let body = lines[start..(line + 20).min(lines.len())].join("\n");
+                    format!("Lines {} onward:\n{}", start + 1, truncate(&body, 2380))
+                }
+                None => truncate(&text, 2500).to_owned(),
+            }
+        };
         result.text.push_str(&format!(
             "\n{path} ({coverage}, sha256 {digest})\n{}\n",
-            truncate(&text, 2500)
+            excerpt
         ));
         if result.text.len() <= budget {
             result.hashes.insert(
@@ -918,6 +960,21 @@ pub(crate) fn context(
             .floor_char_boundary(result.text.len().min(budget)),
     );
     Ok(result)
+}
+
+#[cfg(test)]
+#[test]
+fn context_finds_a_named_function_beyond_the_file_preview() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let root = open_root(workspace.path())?;
+    let prefix = "def other():\n    return 'keep'\n\n".repeat(150);
+    fs::write(root.join("Ranking.py"), format!("{prefix}def select(values):\n    return values\n"))?;
+    let prompt = "Fix Ranking.py select()";
+    let evidence = context(&root, &terms(prompt), &mentioned_paths(prompt), 12_000, &CancellationToken::new())?;
+    assert!(evidence.text.contains("def select(values):"));
+    assert!(!evidence.text.contains(&prefix));
+    assert!(!evidence.hashes["Ranking.py"].complete);
+    Ok(())
 }
 
 pub(crate) fn related_sources(path: &str, import: &str) -> Vec<PathBuf> {

@@ -591,6 +591,41 @@ async fn edits_with_observed_hashes_still_reject_external_changes() -> Result<()
 }
 
 #[tokio::test]
+async fn a_batch_can_apply_two_hashless_patches_to_the_same_file() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let repo = temp.path().join("repo");
+    fs::create_dir(&repo)?;
+    fs::write(repo.join("math.py"), "first = 0\nsecond = 0\n")?;
+    let model = Arc::new(Scripted {
+        step: Default::default(),
+        next: |step, _: Request| {
+            Ok(match step {
+                0 => tool_turn(vec![
+                    call("first", "patch", json!({"path":"math.py","old":"first = 0","new":"first = 1"})),
+                    call("second", "patch", json!({"path":"math.py","old":"second = 0","new":"second = 2"})),
+                ]),
+                1 => answer("Updated both values."),
+                _ => unreachable!(),
+            })
+        },
+    });
+    let engine = Engine::open(&temp.path().join("state"), model, Default::default())?;
+    let workspace = engine.open_workspace(&repo)?;
+    let session = engine.create_session(&workspace.id, "batch edits".into())?;
+    let run = engine.start(StartRun {
+        session_id: session.id,
+        intent: Intent::Modify,
+        prompt: "Update both values in math.py.".into(),
+        checks: vec![],
+        skill_ids: vec![],
+    })?;
+    let finished = completed(&engine, &run.id, None).await;
+    assert_eq!(finished.status, RunStatus::Unverified);
+    assert_eq!(fs::read_to_string(repo.join("math.py"))?, "first = 1\nsecond = 2\n");
+    Ok(())
+}
+
+#[tokio::test]
 async fn catalog_activates_on_the_following_turn_and_rolls_back_only_owned_edits() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
