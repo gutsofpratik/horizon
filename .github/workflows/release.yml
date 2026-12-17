@@ -108,6 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Horizon-windows-x64
+          overwrite: true
           path: |
             release/*-setup.exe
             release/*-portable.zip

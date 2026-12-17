@@ -58,6 +58,7 @@ jobs:
     needs: [version, windows, linux, macos]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -92,20 +93,25 @@ jobs:
         env:
           OPENCLAUDE_UPDATE_PRIVATE_KEY: ${{ secrets.OPENCLAUDE_UPDATE_PRIVATE_KEY }}
         run: |
-          node --input-type=module -e 'import { writeUpdateManifest } from "./scripts/release/update-manifest.mjs"; await writeUpdateManifest("upload", process.env.VERSION);'
+          PUBLISHED_AT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)"
+          node --input-type=module -e 'import { writeUpdateManifest } from "./scripts/release/update-manifest.mjs"; await writeUpdateManifest("upload", process.env.VERSION, process.argv[1]);' "$PUBLISHED_AT"
       - name: Publish verified assets together
         shell: bash
         run: |
-          if gh release view "$GITHUB_REF_NAME" --json isDraft > current-release.json; then
-            jq -e '.isDraft' current-release.json >/dev/null
-          else
+          if ! gh release view "$GITHUB_REF_NAME" --json isDraft > current-release.json; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Horizon $GITHUB_REF_NAME"
+            gh release view "$GITHUB_REF_NAME" --json isDraft > current-release.json
           fi
-          gh release upload "$GITHUB_REF_NAME" upload/* --clobber
+          is_draft="$(jq -r '.isDraft' current-release.json)"
+          if [[ "$is_draft" == true ]]; then
+            gh release upload "$GITHUB_REF_NAME" upload/* --clobber
+          fi
           gh release view "$GITHUB_REF_NAME" --json assets > remote-assets.json
           for path in upload/*; do
             digest="$(sha256sum "$path" | cut -d' ' -f1)"
             jq -e --arg name "${path##*/}" --arg sha "sha256:$digest" \
               '.assets[] | select(.name == $name and .digest == $sha)' remote-assets.json >/dev/null
           done
-          gh release edit "$GITHUB_REF_NAME" --draft=false
+          if [[ "$is_draft" == true ]]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi

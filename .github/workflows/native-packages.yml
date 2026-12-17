@@ -60,6 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Horizon-${{ runner.os }}-${{ runner.arch }}
+          overwrite: true
           path: |
             release/*.zip
             release/*.sha256

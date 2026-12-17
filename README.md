@@ -135,7 +135,7 @@ Use `npm run lint`, `npm run typecheck`, `npm run test:platform-ui`, and `npm ru
 
 ### Build release installers
 
-Push a stable version tag such as `v2.0.2` from `main` after setting the matching app version. GitHub builds the Windows x64 setup and portable ZIP, the Linux x64 DEB, AppImage and portable ZIP, and the Apple Silicon DMG and ZIP. It publishes the release after all packages pass verification, with a checksum file and signed Windows update metadata. [Desktop release workflow](.github/workflows/publish-desktop.yml)
+Push a stable version tag such as `v2.0.2` from `main` after setting the matching app version. GitHub builds the Windows x64 setup and portable ZIP, the Linux x64 DEB, AppImage and portable ZIP, and the Apple Silicon DMG and ZIP. GitHub retries failed jobs up to twice and publishes the release after all packages pass verification, with a checksum file and signed Windows update metadata. [Desktop release workflow](.github/workflows/publish-desktop.yml)
 
 Run the same workflow manually to build all three platforms and download the artifacts without publishing a release.
 
