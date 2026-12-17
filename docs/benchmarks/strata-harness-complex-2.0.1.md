@@ -32,3 +32,11 @@ The task repairs a ranking function near the end of a Python file and fixes the 
 Use the [Strata and harness setup](strata-harness-2026-12-16.md#reproduce), select `--suite complex --strata-metrics --timeout 135` in the comparison runner, and use the same binaries and Python Podman image recorded in the data. Repeat the suite with `--runner claude --runner opencode --runner horizon` before invoking the scorecard with `--expanded --baseline opencode`. Use `stress.py` with the same Horizon binary for the workspace cases.
 
 [Trial and stress data](strata-harness-complex-2.0.1.json) · [Tasks](../../harness/bench/complex_tasks.py) · [Stress script](../../harness/bench/stress.py)
+
+## Follow-up on the v2.0.1 results
+
+The original 8,002-file run made 36 tool calls and consumed 44,777 tokens without passing the functional checks. Horizon's repository context searched only the first 6,000 eligible files, even when the prompt named a file exactly. It also supplied the beginning of long files, which could omit the requested function. Multiple hashless edits to the same file in one batch could also reuse the hash from before the first edit.
+
+The [follow-up change](https://github.com/gutsofpratik/horizon/commit/c32f1908d1c22b3d454e4d59112547596538b8b6) opens explicitly named workspace files ahead of the limited scan, includes a relevant function excerpt in long Python files, and lets later calls in a batch use the hash from the previous successful edit. The harness continues to check the file on disk before writing. On the same Strata model, the follow-up harness passed all four stress cases. The 8,002-file case passed with 8 calls, 20,664 tokens, and a 9.11-second run. The independent verifier confirmed both the fix and preservation of the unrelated source. These figures are one attempt per size.
+
+On the original multi-file suite, Horizon and Claude Code each had 60 successful tool calls. Horizon attempted 81 calls to Claude Code's 61 and made 51 model requests to Claude Code's 33. The measured prompt totals were 161,050 and 61,799 tokens, respectively. The output totals were 18,192 and 15,953 tokens. This identifies repeated model input as the largest measured part of the token gap. The follow-up harness also starts with a smaller tool menu when an edit names up to four files and their full source fits in the supplied context.
