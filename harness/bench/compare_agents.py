@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
+import complex_tasks
+import verify_complex
 from evaluate import Client, calculate_hash, fixture, manifest
 from tasks import corpus
 
@@ -149,7 +151,16 @@ def run_trial(runner, task, directory, args):
     directory.mkdir()
     repo, (check,) = fixture(task, directory)
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True)
-    if verify(repo, check).returncode == 0:
+
+    def validate():
+        if args.complex_image:
+            result = verify_complex.verify(repo, task.checks, args.complex_image)
+            if result.returncode in {125, 126, 127}:
+                raise RuntimeError("The isolated verifier failed to start: " + result.stderr.strip())
+            return result
+        return verify(repo, check)
+
+    if validate().returncode == 0:
         raise ValueError(f"Unmodified fixture already passes: {task.id}")
     if runner == "opencode":
         fixture_permissions(repo, args)
@@ -201,13 +212,17 @@ def run_trial(runner, task, directory, args):
         if any(value < 0 for value in telemetry.values()):
             raise RuntimeError("Strata's token counters decreased during a trial")
         telemetry.update(tool_counts)
-    if args.logs:
-        (args.logs / f"{task.id}-{runner}.txt").write_text(diagnostics, encoding="utf-8")
     try:
-        checked = verify(repo, check)
+        checked = validate()
         verified = checked.returncode == 0
+        if args.complex_image and not verified:
+            diagnostics += "\nVerifier: " + checked.stderr.strip()
     except subprocess.TimeoutExpired:
         verified = False
+        if args.complex_image:
+            diagnostics += "\nVerifier: timed out"
+    if args.logs:
+        (args.logs / f"{task.id}-{runner}.txt").write_text(diagnostics, encoding="utf-8")
     changed = [
         path for path, before in task.files.items()
         if not (repo / path).is_file() or (repo / path).read_bytes() != before.encode("utf-8")
@@ -227,6 +242,9 @@ def main():
     for runner in RUNNERS:
         parser.add_argument(f"--{runner}", type=lambda value: Path(value).resolve())
     parser.add_argument("--runner", choices=RUNNERS, action="append")
+    parser.add_argument("--suite", choices=("original", "complex"), default="original")
+    parser.add_argument("--verifier-image", default="docker.io/library/python:3.13-slim",
+                        help="An installed Python Podman image for the isolated complex-suite verifier")
     parser.add_argument("--task", action="append")
     parser.add_argument("--timeout", type=int, default=150)
     parser.add_argument("--context", type=int, default=131072)
@@ -236,9 +254,16 @@ def main():
                         help="Collect token deltas from an otherwise idle Strata server and tool results")
     args = parser.parse_args()
     runners = tuple(args.runner or RUNNERS)
-    task_ids = args.task or DEFAULT_TASKS
-    all_tasks = {task.id: task for suite in ("dev", "heldout") for task in corpus(suite)}
-    if not set(task_ids) <= all_tasks.keys() or args.timeout <= 0 or args.context <= 4096:
+    complex_suite = args.suite == "complex"
+    args.complex_image = verify_complex.resolve_image(args.verifier_image) if complex_suite else None
+    if complex_suite:
+        all_tasks = {task.id: task for task in complex_tasks.TASKS}
+        task_ids = args.task or tuple(all_tasks)
+    else:
+        all_tasks = {task.id: task for suite in ("dev", "heldout") for task in corpus(suite)}
+        task_ids = args.task or DEFAULT_TASKS
+    if (len(set(task_ids)) != len(task_ids) or len(set(runners)) != len(runners)
+            or not set(task_ids) <= all_tasks.keys() or args.timeout <= 0 or args.context <= 4096):
         parser.error("Invalid task, timeout, or context window.")
     target = urlparse(args.url)
     if target.scheme != "http" or target.hostname != "127.0.0.1" or target.path != "/v1":
@@ -260,6 +285,11 @@ def main():
         "results": [],
     }
     report["manifest"]["strata_metrics"] = args.strata_metrics
+    if complex_suite:
+        report["manifest"]["stage"] = "cross-harness-complex"
+        report["manifest"]["corpus_sha256"] = calculate_hash(Path(complex_tasks.__file__))
+        report["manifest"]["verifier_sha256"] = calculate_hash(Path(verify_complex.__file__))
+        report["manifest"]["verifier_image"] = args.complex_image
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="horizon-cross-harness-") as staging:

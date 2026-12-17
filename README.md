@@ -10,24 +10,41 @@
 </p>
 
 <p align="center">
-  Horizon is a desktop and web AI workspace for chat, coding, research, and documents. Work with local models or connect a provider, and keep conversations, files, and tools together in a project.
+  <strong>Local-first AI for chat, coding, and documents.</strong><br>Use your own models, teach Horizon your workflow, and keep the work in one place.
 </p>
 
 <p align="center">
   <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-x64_setup-A3482F?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg3djdIMHpNOSAwaDd2N0g5ek0wIDloN3Y3SDB6TTkgOWg3djdIOXoiLz48L3N2Zz4%3D" alt="Download the Windows x64 installer"></a>
-  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
-  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-x64_AppImage-A3482F?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download the Linux x64 AppImage"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-macos-arm64.dmg"><img src="https://img.shields.io/badge/macOS-14%2B_%C2%B7_Apple_silicon-A3482F?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS 14 or later on Apple silicon"></a>
+  <a href="https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-x64_AppImage-A3482F?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download the Linux x64 AppImage"></a>
 </p>
 
 <p align="center">
   <a href="#install-horizon">Downloads</a> ·
+  <a href="#what-you-can-do">Features</a> ·
   <a href="#harness-benchmark">Benchmark</a> ·
   <a href="docs/TOOL_CATALOG.md">Tool catalog</a> ·
   <a href="https://github.com/gutsofpratik/Horizon-Models">Horizon Models</a> ·
   <a href="https://github.com/gutsofpratik/Horizon-Skills">Horizon Skills</a>
 </p>
 
-![Horizon v2.0.0 chat workspace in the light theme](docs/images/v2/chat.png)
+[![Horizon walkthrough showing activity, a project, plugins, and the Code workspace](docs/images/v2/horizon-walkthrough.gif)](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
+
+Captured in Horizon with demo data. [Watch the MP4](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
+
+## What you can do
+
+A conversation can start with a question, turn into repo changes, and end with a brief someone else needs to read. Horizon keeps the model, project context, files, and results together as the work moves between those steps.
+
+| When you need to… | Use Horizon to… |
+| --- | --- |
+| **Use the right model for each job** | Run supported models locally or connect a provider you already use. Pick the model per conversation and manage local downloads and disk usage in the model library. |
+| **Make real repository changes** | Give Code a repository and a task. The Rust harness finds context, applies focused edits, and shows tool activity and approval requests as it works. |
+| **Turn repeated prompts into skills** | Save instructions and references as reusable skills. Install skills and plugins through the catalog, or connect extra capabilities using MCP. |
+| **Keep long-running work organized** | Put related chats, files, reference material, and instructions in a project. Use project-scoped memory, follow workspace runs, and schedule recurring work with automations. |
+| **Go from research to a deliverable** | Set research source limits and domain filters, follow evidence in the activity pane, and work with documents and artifacts alongside the conversation. |
+
+**Horizon 2.0.1 passed 30/30 coding tasks and scored 86.9/100** in the six-metric Strata benchmark. On that workload, Horizon used **26% fewer tokens per verified task** and finished a median task **2.7× as fast as Claude Code** on the same local model. The matched repeat measured **10/12** Horizon tasks passing both attempts. [See all six metrics](#harness-benchmark)
 
 ## Harness benchmark
 
@@ -49,54 +66,32 @@ Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same l
 
 ## What’s new in v2.0.1
 
-The coding harness supplies relevant source up front, trims tool replies sent back to the model, and uses file hashes already observed in the current turn to avoid redundant reads before an edit. It still rejects edits when the file has changed on disk.
+The Code harness supplies relevant source early, reuses file hashes already observed during the turn, and returns shorter tool results to the model. That cuts back-and-forth reads and prompt overhead. Edits still check whether files have changed on disk. [Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1)
 
-## What’s new in v2.0.0
+<details>
+<summary>More screenshots</summary>
 
-### Code and agent runtime
-
-- **Rust coding harness with the Copilot SDK.** The Horizon interface now connects eligible Code conversations to the packaged Rust harness for one local repository. It streams replies and tool activity back into the conversation. Use a project linked to the repository and a compatible local model.
-- **48 tools in the Rust harness.** The catalog covers code intelligence, commands, Git and edit recovery, browser actions, project memory and skills, web and MCP, and task orchestration. Standalone harness sessions can activate the 40 optional tools for later turns. [Full coding tool catalog](docs/TOOL_CATALOG.md)
-- **Eight tools per coding turn.** The dedicated path sends the current message, limited to 200 characters, and the definitions for `exec`, `read`, `write`, `patch`, `search`, `inspect`, `verify`, and `discover`. In later rounds it includes tool results from that turn. Horizon requests approval for commands that need it.
-- **Code settings and activity.** Inspect project instruction sources and tool permissions. The conversation shows tool activity, approvals, and context used as they become available.
-
-### Conversations, projects, and research
-
-- **Incognito.** The header says **You’re incognito**. A black frame marks the session in light mode and a white frame marks it in dark mode.
-- **Search, branches, and Trash.** Find messages and related workspace items, compare conversation branches, and recover chats moved to Trash. Save frequently used prompts to a personal or project library.
-- **Project context.** The project view brings conversations, files, references, and instructions together. Choose project-specific memory when a project should use its own saved context.
-- **Research controls.** Set domain filters and a source limit, then follow searches and evidence in the activity timeline. The embedded browser now has searchable bookmarks.
-- **Files and artifacts.** Rename or duplicate artifacts and organize PDF pages from the preview. Document and image actions expose conversion, page edits, and other operations when their runtime or provider is configured.
-- **Automations and teams.** Preview recurring schedule times, archive automations, review run history, and manage queued messages. Use the Goals and Workspace Runs views to follow progress and team templates to start a team.
-
-### Models and desktop
-
-- **Model settings.** Review managed-model disk usage, filter local and remote model usage, and export usage to CSV. Choose a dictation microphone, use read-aloud with a supported voice, and set response styles.
-- **Native desktop packages.** Windows x64, Apple Silicon macOS, and Linux x64 packages include the desktop backend and coding harness. The macOS 27 packaging check opens the installed DMG app and checks the desktop window, backend, and frontend assets.
-
-## Screenshots
-
-These are captures of the v2.0.0 shared interface in the web edition with demo data.
-
-| Project workspace | Incognito in light mode |
+| Project workspace | Plugins and skills |
 | --- | --- |
-| ![Project workspace showing conversations, instructions, and project context](docs/images/v2/project.png) | ![Incognito conversation in light mode with the black frame and status label](docs/images/v2/incognito.png) |
+| ![Project workspace with conversations and shared instructions](docs/images/v2/project.png) | ![Plugin catalog with tools and skills](docs/images/v2/plugins.png) |
 
-| Plugins | Activity sidebar | Model menu |
-| --- | --- | --- |
-| ![Plugins screen showing skills and connectors](docs/images/v2/plugins.png) | ![Chat with the activity sidebar open and shortcuts for pages, slides, and files](docs/images/v2/activity-sidebar.png) | ![Model menu showing the cloud model list and model category controls](docs/images/v2/model-menu.png) |
+| Activity sidebar | Model menu |
+| --- | --- |
+| ![Chat with activity and artifact shortcuts open](docs/images/v2/activity-sidebar.png) | ![Model menu with provider and category controls](docs/images/v2/model-menu.png) |
+
+</details>
 
 ## Install Horizon
 
-Download [v2.0.1 for Windows](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1) or [v2.0.0 for macOS and Linux](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.0).
+Download the desktop build for your platform. [Horizon v2.0.1 release](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1)
 
 | Platform | Downloads | Installation |
 | --- | --- | --- |
 | Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
-| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
-| Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/Horizon-2.0.0-linux-x64.zip) | Install the DEB with `sudo apt install ./Horizon-2.0.0-linux-x64.deb`, make the AppImage executable, or extract the ZIP and run `Start-Horizon.sh`. |
+| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
+| Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-linux-x64.zip) | Install the DEB with `sudo apt install ./Horizon-2.0.1-linux-x64.deb`, make the AppImage executable, or extract the ZIP and run `Start-Horizon.sh`. |
 
-Check downloads against the SHA-256 checksums for [Windows](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/SHA256SUMS.txt) or [macOS and Linux](https://github.com/gutsofpratik/horizon/releases/download/v2.0.0/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
+Check downloads against the [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
 
 The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper may require approval on first launch. If macOS blocks a verified download, follow [Apple’s guide to safely opening Mac apps](https://support.apple.com/en-us/102445).
 
