@@ -38,12 +38,12 @@ Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](
 
 | Download and run local AI | Build features and fix bugs |
 | --- | --- |
-| [![Horizon’s model library with models you can download and run locally](docs/images/v2/local-model-library.png)](docs/images/v2/local-model-library.png) | [![Horizon Code conversation with an example edit summary and test results](docs/images/v2/code.png)](docs/images/v2/code.png) |
+| [![Horizon’s model library with models you can download and run locally](docs/images/v2/local-model-library.png)](docs/images/v2/local-model-library.png) | [![Horizon Code walkthrough showing two portfolios, a café website, and a fix for an intermittent search bug](docs/images/v2/code-workflow.gif)](docs/images/v2/code-workflow.gif) |
 | Download a model from Horizon’s library and start using it in the same app. You can also connect a cloud model and switch between light and dark mode. [Model picker](docs/images/v2/model-menu.png) · [Dark mode](docs/images/v2/dark-mode.png) | Ask Horizon to add a feature, fix a bug, or write tests. See which files changed and what passed. |
 
 | Search the web and write reports | Create documents and artifacts |
 | --- | --- |
-| [![Horizon conversation with the activity sidebar and file shortcuts visible](docs/images/v2/activity-sidebar.png)](docs/images/v2/activity-sidebar.png) | [![Horizon showing a report artifact beside the chat that created it](docs/images/v2/artifacts.png)](docs/images/v2/artifacts.png) |
+| [![Horizon searching the web, comparing sources, and opening a report with references](docs/images/v2/web-research.gif)](docs/images/v2/web-research.gif) | [![Horizon opening an illustrated article, showing its HTML, and previewing a printable checklist](docs/images/v2/document-artifacts.gif)](docs/images/v2/document-artifacts.gif) |
 | Find sources, compare answers, and turn the results into a report with references. | Turn a prompt, some notes, or a file into a first draft. Preview and export documents, slides, diagrams, and other work from your chat. |
 
 | Save time with plugins and skills | Keep your work organized |
