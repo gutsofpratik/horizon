@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from queue import Empty
 
 from compare_agents import strata_totals
 from evaluate import Client, calculate_hash
@@ -42,6 +43,13 @@ def prepare(root, file_count, padding):
     (repo / "summary.py").write_text(SUMMARY, encoding="utf-8", newline="\n")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    empty_hooks = root / "no-hooks"
+    empty_hooks.mkdir()
+    subprocess.run(
+        ["git", "-c", "user.name=Horizon benchmark", "-c", "user.email=fixture@example.invalid",
+         "-c", f"core.hooksPath={empty_hooks}", "commit", "--no-gpg-sign", "-qm", "Seed benchmark fixture"],
+        cwd=repo, check=True, capture_output=True,
+    )
     return repo, prefix
 
 
@@ -61,13 +69,15 @@ def run_case(args, image, workspace, file_count, padding, number):
             "Fix ranking.py select() to return the highest count values in descending order, including ties. "
             "Fix summary.py report() to sum the selected values. Preserve the other functions and files.",
             "modify", [], args.timeout)
+    except (BrokenPipeError, RuntimeError, Empty):
+        result = {"status": "runner_error"}
     finally:
         client.close()
     elapsed_ms = round(1000 * (time.perf_counter() - start))
     after = strata_totals(args.url)
     if after["since"] != before["since"]:
         raise RuntimeError("Strata restarted during stress measurement")
-    process = subprocess.run(["git", "status", "--porcelain=v1"], cwd=repo, check=True,
+    process = subprocess.run(["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=repo, check=True,
                              capture_output=True, text=True)
     touched = {line[3:] for line in process.stdout.splitlines()}
     preserved = (
@@ -81,10 +91,11 @@ def run_case(args, image, workspace, file_count, padding, number):
         "verified": verified and preserved,
         "functional_checks_passed": verified,
         "unrelated_source_preserved": preserved,
+        "unexpected_paths": sorted(touched - {"ranking.py", "summary.py"}),
         "elapsed_ms": elapsed_ms,
         "runner_status": result["status"],
-        "tool_calls": result["tool_calls"],
-        "tool_successes": result["tool_successes"],
+        "tool_calls": result.get("tool_calls"),
+        "tool_successes": result.get("tool_successes"),
         "tokens": (after["prompt_tokens"] - before["prompt_tokens"]
                    + after["output_tokens"] - before["output_tokens"]),
     }

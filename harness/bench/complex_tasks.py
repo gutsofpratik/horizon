@@ -13,7 +13,8 @@ TASKS = [
     build_case("inventory-reservations", "Repair stock.py, reservations.py and packing.py. "
         "totals(rows) adds quantities by SKU. reserve(on_hand, requests) consumes stock in request order, "
         "partially fills when possible, and returns per-request counts without mutating inputs. "
-        "plan(rows, requests) returns [fill_counts, remaining_stock], preserving SKUs with zero left.",
+        "plan(rows, requests) returns [fill_counts, remaining_stock]. Keep every SKU from rows, "
+        "even when its stock reaches zero. An SKU found only in requests gets zero fill and must not appear in remaining_stock.",
         {"stock": "def totals(rows):\n    return dict(rows)\n",
          "reservations": "def reserve(on_hand, requests):\n    return [on_hand.get(sku, 0) for sku, qty in requests]\n",
          "packing": "def plan(rows, requests):\n    return [[], {}]\n"},
@@ -97,7 +98,8 @@ TASKS = [
                                {"europe": 20, "north": 16, "other": 10}), ([[]], {})]}),
     build_case("tiered-checkout", "Repair coupons.py, currency.py and checkout.py. "
         "rate(units) returns 0 below 3 units, 10 for 3 through 5, otherwise 25. "
-        "deduct(cents,pct) returns cents minus the discount rounded down to a whole cent. "
+        "deduct(cents,pct) first floors the discount amount (cents * pct / 100) to whole cents, "
+        "then subtracts that integer discount from cents. "
         "total(rows) sums discounted [unit_cents,quantity] line totals using the discount rate for "
         "the entire cart's quantity. Compute rounding per line.",
         {"coupons": "def rate(units):\n    return 10\n",

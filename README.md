@@ -72,7 +72,7 @@ Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same l
 | Reliability (passed both attempts) | 83.3% (10/12) | 100.0% (12/12) | 100.0% (12/12) |
 | **Six-metric score** | **86.9/100** | **72.9/100** | **66.7/100** |
 
-[Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard-2.0.1.md)
+[Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard-2.0.1.md) · [Multi-file benchmark and large-workspace stress test](docs/benchmarks/strata-harness-complex-2.0.1.md)
 
 ## What’s new in v2.0.1
 

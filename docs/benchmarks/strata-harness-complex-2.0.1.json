@@ -1,0 +1,1077 @@
+{
+  "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+  "baseline": "opencode",
+  "task_ids": [
+    "inventory-reservations",
+    "fulfillment-waves",
+    "booking-ledger",
+    "calendar-clipping",
+    "event-digest",
+    "threshold-alerts",
+    "regional-routing",
+    "tiered-checkout"
+  ],
+  "metrics": {
+    "horizon": {
+      "attempts": 8,
+      "verified": 8,
+      "resolution_rate_pct": 100.0,
+      "tool_calls": 81,
+      "tool_successes": 60,
+      "tool_call_success_rate_pct": 74.07407407407408,
+      "tracked_tokens": 179242,
+      "token_tracked_verified": 8,
+      "tokens_per_verified_task": 22405.25,
+      "median_latency_ms": 14039.5,
+      "tasks": 8,
+      "repeated_verified": 6,
+      "reliability_pct": 75.0,
+      "harness_uplift_pp": 12.5,
+      "components_out_of_100": {
+        "resolution": 100.0,
+        "uplift": 56.25,
+        "tool_success": 74.07407407407408,
+        "token_efficiency": 43.37822608540409,
+        "latency": 94.51903557819011,
+        "reliability": 75.0
+      },
+      "score_out_of_100": 73.87022262294471
+    },
+    "claude": {
+      "attempts": 8,
+      "verified": 8,
+      "resolution_rate_pct": 100.0,
+      "tool_calls": 61,
+      "tool_successes": 60,
+      "tool_call_success_rate_pct": 98.36065573770492,
+      "tracked_tokens": 77752,
+      "token_tracked_verified": 8,
+      "tokens_per_verified_task": 9719.0,
+      "median_latency_ms": 13270.0,
+      "tasks": 8,
+      "repeated_verified": 7,
+      "reliability_pct": 87.5,
+      "harness_uplift_pp": 12.5,
+      "components_out_of_100": {
+        "resolution": 100.0,
+        "uplift": 56.25,
+        "tool_success": 98.36065573770492,
+        "token_efficiency": 100.0,
+        "latency": 100.0,
+        "reliability": 87.5
+      },
+      "score_out_of_100": 90.35177595628416
+    },
+    "opencode": {
+      "attempts": 8,
+      "verified": 7,
+      "resolution_rate_pct": 87.5,
+      "tool_calls": 94,
+      "tool_successes": 94,
+      "tool_call_success_rate_pct": 100.0,
+      "tracked_tokens": 399997,
+      "token_tracked_verified": 7,
+      "tokens_per_verified_task": 57142.42857142857,
+      "median_latency_ms": 26429.0,
+      "tasks": 8,
+      "repeated_verified": 7,
+      "reliability_pct": 87.5,
+      "harness_uplift_pp": 0.0,
+      "components_out_of_100": {
+        "resolution": 87.5,
+        "uplift": 50.0,
+        "tool_success": 100.0,
+        "token_efficiency": 17.008377562831722,
+        "latency": 50.209996594649816,
+        "reliability": 87.5
+      },
+      "score_out_of_100": 65.36972902624693
+    }
+  },
+  "instrumented_pass": {
+    "manifest": {
+      "stage": "cross-harness-complex",
+      "thermal": "warm-server",
+      "runs": 1,
+      "task_ids": [
+        "inventory-reservations",
+        "fulfillment-waves",
+        "booking-ledger",
+        "calendar-clipping",
+        "event-digest",
+        "threshold-alerts",
+        "regional-routing",
+        "tiered-checkout"
+      ],
+      "timeout_s": 135,
+      "corpus_sha256": "93774c01798ef78ac1552771b0dd3bdcc9273dca023967664d9db818670d0dca",
+      "verifier_sha256": "d3f995557d1f440285260264d127d4601f151ccbd9e44fc7c72e4222fb634320",
+      "os": "Windows-11-10.0.26300-SP0",
+      "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "gpus": "NVIDIA GeForce RTX 5070, 12227, 621.47",
+      "ram_bytes": 34039824384,
+      "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+      "profile_sha256": null,
+      "files": [],
+      "runtime_files": [],
+      "strata_metrics": true,
+      "verifier_image": "1027b00b5e347f838a953a6788820eaa24d51a61a13570020011bb85b86ae598",
+      "clarified_task_ids": [
+        "inventory-reservations",
+        "tiered-checkout"
+      ]
+    },
+    "binary_sha256": {
+      "horizon": "ce6c3b3f9ae9cf6c30256e833dc2464d0562c0eac296a88c5bf8f379af3e5c34",
+      "claude": "1884bd6f1669c573bb158d6ccb9561fbd0f041f24eb67fa0897cca8c02c8c3fa",
+      "opencode": "d0861603553b7c5d247c7ade3b012cfada9214fd3d12b48dc43c64299e33b049"
+    },
+    "prompt_sha256": {
+      "inventory-reservations": "5ed16af66b8be39d8c07e10f41d9996b1b62e7cd681405ab6c26e47cbd22f4c4",
+      "fulfillment-waves": "074b49442891c81750ae2077191b4ea6d9458e2a6206cb7048b42fea8920c5fa",
+      "booking-ledger": "4980db2d67bc4b9856e88a1deef607845e6783d56a821c88d7481aeb7b17621d",
+      "calendar-clipping": "edfc14f0fb5187d82f14b4b63cc255a6b7816b1d488b438a10565ef746a1ab1d",
+      "event-digest": "c0dd0430a23275d0ff3d26d6ec14b5402743dc1f495724aaaacb2e956052b4fd",
+      "threshold-alerts": "3ffd72adde6fd17d8ef688ee62fde55c92a2684436697caf52bbab108f8c9d70",
+      "regional-routing": "d3a3b71b97d26eb652fd777a1c12bb750998b855a5e9864fb9db35bef60d9717",
+      "tiered-checkout": "dd6e6411b666d4568a50d3983425f1f7597848ddb91dc3b5eb75d3e68d9933f0"
+    },
+    "results": [
+      {
+        "task": "fulfillment-waves",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 10086,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 6028,
+        "output_tokens": 1432,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "fulfillment-waves",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 22553,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 45757,
+        "output_tokens": 3264,
+        "tool_calls": 11,
+        "tool_successes": 11
+      },
+      {
+        "task": "fulfillment-waves",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 9816,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 19212,
+        "output_tokens": 1567,
+        "tool_calls": 10,
+        "tool_successes": 7
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 34540,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 9,
+        "prompt_tokens": 63370,
+        "output_tokens": 6031,
+        "tool_calls": 13,
+        "tool_successes": 13
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 9344,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 16356,
+        "output_tokens": 1613,
+        "tool_calls": 11,
+        "tool_successes": 9
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 7377,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 3,
+        "prompt_tokens": 3595,
+        "output_tokens": 886,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 15735,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 21919,
+        "output_tokens": 2897,
+        "tool_calls": 13,
+        "tool_successes": 11
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 15836,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 5,
+        "prompt_tokens": 11587,
+        "output_tokens": 2582,
+        "tool_calls": 9,
+        "tool_successes": 9
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 24402,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 34208,
+        "output_tokens": 4098,
+        "tool_calls": 8,
+        "tool_successes": 8
+      },
+      {
+        "task": "event-digest",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 10704,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 6539,
+        "output_tokens": 1429,
+        "tool_calls": 9,
+        "tool_successes": 9
+      },
+      {
+        "task": "event-digest",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 14614,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 27256,
+        "output_tokens": 2040,
+        "tool_calls": 11,
+        "tool_successes": 11
+      },
+      {
+        "task": "event-digest",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 17763,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 21210,
+        "output_tokens": 3035,
+        "tool_calls": 13,
+        "tool_successes": 11
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 35410,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 13,
+        "prompt_tokens": 87451,
+        "output_tokens": 5777,
+        "tool_calls": 17,
+        "tool_successes": 17
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 8238,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 5,
+        "prompt_tokens": 13280,
+        "output_tokens": 1304,
+        "tool_calls": 7,
+        "tool_successes": 4
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 26612,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 11694,
+        "output_tokens": 4737,
+        "tool_calls": 9,
+        "tool_successes": 9
+      },
+      {
+        "task": "regional-routing",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 13553,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 21600,
+        "output_tokens": 1904,
+        "tool_calls": 10,
+        "tool_successes": 7
+      },
+      {
+        "task": "regional-routing",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 7036,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 3,
+        "prompt_tokens": 3406,
+        "output_tokens": 721,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "regional-routing",
+        "runner": "opencode",
+        "verified": false,
+        "runner_status": "exit_0",
+        "elapsed_ms": 28456,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 33065,
+        "output_tokens": 4824,
+        "tool_calls": 12,
+        "tool_successes": 12
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 29725,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 26982,
+        "output_tokens": 4152,
+        "tool_calls": 8,
+        "tool_successes": 5
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 17322,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 5,
+        "prompt_tokens": 9254,
+        "output_tokens": 2024,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 36108,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 44159,
+        "output_tokens": 4340,
+        "tool_calls": 13,
+        "tool_successes": 13
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 18022,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 5,
+        "prompt_tokens": 9696,
+        "output_tokens": 2142,
+        "tool_calls": 10,
+        "tool_successes": 9
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 23449,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 31954,
+        "output_tokens": 2403,
+        "tool_calls": 9,
+        "tool_successes": 9
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 14526,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 20491,
+        "output_tokens": 1720,
+        "tool_calls": 9,
+        "tool_successes": 6
+      }
+    ]
+  },
+  "reliability_pass": {
+    "manifest": {
+      "stage": "cross-harness-complex",
+      "thermal": "warm-server",
+      "runs": 1,
+      "task_ids": [
+        "inventory-reservations",
+        "fulfillment-waves",
+        "booking-ledger",
+        "calendar-clipping",
+        "event-digest",
+        "threshold-alerts",
+        "regional-routing",
+        "tiered-checkout"
+      ],
+      "timeout_s": 135,
+      "corpus_sha256": "93774c01798ef78ac1552771b0dd3bdcc9273dca023967664d9db818670d0dca",
+      "verifier_sha256": "d3f995557d1f440285260264d127d4601f151ccbd9e44fc7c72e4222fb634320",
+      "os": "Windows-11-10.0.26300-SP0",
+      "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "gpus": "NVIDIA GeForce RTX 5070, 12227, 621.47",
+      "ram_bytes": 34039824384,
+      "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+      "profile_sha256": null,
+      "files": [],
+      "runtime_files": [],
+      "strata_metrics": true,
+      "verifier_image": "1027b00b5e347f838a953a6788820eaa24d51a61a13570020011bb85b86ae598",
+      "clarified_task_ids": [
+        "inventory-reservations",
+        "tiered-checkout"
+      ]
+    },
+    "binary_sha256": {
+      "claude": "1884bd6f1669c573bb158d6ccb9561fbd0f041f24eb67fa0897cca8c02c8c3fa",
+      "opencode": "d0861603553b7c5d247c7ade3b012cfada9214fd3d12b48dc43c64299e33b049",
+      "horizon": "ce6c3b3f9ae9cf6c30256e833dc2464d0562c0eac296a88c5bf8f379af3e5c34"
+    },
+    "prompt_sha256": {
+      "inventory-reservations": "5ed16af66b8be39d8c07e10f41d9996b1b62e7cd681405ab6c26e47cbd22f4c4",
+      "fulfillment-waves": "074b49442891c81750ae2077191b4ea6d9458e2a6206cb7048b42fea8920c5fa",
+      "booking-ledger": "4980db2d67bc4b9856e88a1deef607845e6783d56a821c88d7481aeb7b17621d",
+      "calendar-clipping": "edfc14f0fb5187d82f14b4b63cc255a6b7816b1d488b438a10565ef746a1ab1d",
+      "event-digest": "c0dd0430a23275d0ff3d26d6ec14b5402743dc1f495724aaaacb2e956052b4fd",
+      "threshold-alerts": "3ffd72adde6fd17d8ef688ee62fde55c92a2684436697caf52bbab108f8c9d70",
+      "regional-routing": "d3a3b71b97d26eb652fd777a1c12bb750998b855a5e9864fb9db35bef60d9717",
+      "tiered-checkout": "dd6e6411b666d4568a50d3983425f1f7597848ddb91dc3b5eb75d3e68d9933f0"
+    },
+    "results": [
+      {
+        "task": "fulfillment-waves",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 22221,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 27640,
+        "output_tokens": 3612,
+        "tool_calls": 8,
+        "tool_successes": 8
+      },
+      {
+        "task": "fulfillment-waves",
+        "runner": "horizon",
+        "verified": false,
+        "runner_status": "unverified",
+        "elapsed_ms": 9697,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 16341,
+        "output_tokens": 1656,
+        "tool_calls": 7,
+        "tool_successes": 4
+      },
+      {
+        "task": "fulfillment-waves",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 19706,
+        "changed_files": [
+          "queueing.py",
+          "grouping.py",
+          "dispatch.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 16928,
+        "output_tokens": 3268,
+        "tool_calls": 14,
+        "tool_successes": 9
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 9685,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 11459,
+        "output_tokens": 1598,
+        "tool_calls": 6,
+        "tool_successes": 4
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 12605,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 6088,
+        "output_tokens": 1880,
+        "tool_calls": 8,
+        "tool_successes": 6
+      },
+      {
+        "task": "booking-ledger",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 22422,
+        "changed_files": [
+          "rates.py",
+          "ledger.py",
+          "report.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 42596,
+        "output_tokens": 3508,
+        "tool_calls": 11,
+        "tool_successes": 11
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 9199,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 3,
+        "prompt_tokens": 3745,
+        "output_tokens": 1230,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 36040,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 49679,
+        "output_tokens": 6227,
+        "tool_calls": 15,
+        "tool_successes": 15
+      },
+      {
+        "task": "calendar-clipping",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 7031,
+        "changed_files": [
+          "clipping.py",
+          "ranges.py",
+          "calendar_report.py"
+        ],
+        "requests": 4,
+        "prompt_tokens": 10944,
+        "output_tokens": 1168,
+        "tool_calls": 5,
+        "tool_successes": 3
+      },
+      {
+        "task": "event-digest",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 29287,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 44725,
+        "output_tokens": 4731,
+        "tool_calls": 12,
+        "tool_successes": 12
+      },
+      {
+        "task": "event-digest",
+        "runner": "horizon",
+        "verified": false,
+        "runner_status": "unverified",
+        "elapsed_ms": 16814,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 25605,
+        "output_tokens": 2651,
+        "tool_calls": 13,
+        "tool_successes": 9
+      },
+      {
+        "task": "event-digest",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 26628,
+        "changed_files": [
+          "normalize.py",
+          "records.py",
+          "digest.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 15733,
+        "output_tokens": 4433,
+        "tool_calls": 12,
+        "tool_successes": 8
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 10768,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 17749,
+        "output_tokens": 1603,
+        "tool_calls": 11,
+        "tool_successes": 9
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 43905,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 30325,
+        "output_tokens": 7738,
+        "tool_calls": 14,
+        "tool_successes": 8
+      },
+      {
+        "task": "threshold-alerts",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 23796,
+        "changed_files": [
+          "smoothing.py",
+          "streaking.py",
+          "alerts.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 38007,
+        "output_tokens": 3933,
+        "tool_calls": 14,
+        "tool_successes": 14
+      },
+      {
+        "task": "regional-routing",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 10741,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 3,
+        "prompt_tokens": 4179,
+        "output_tokens": 1465,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "claude",
+        "verified": false,
+        "runner_status": "exit_0",
+        "elapsed_ms": 15180,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 3,
+        "prompt_tokens": 4580,
+        "output_tokens": 1731,
+        "tool_calls": 6,
+        "tool_successes": 6
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 43886,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 6,
+        "prompt_tokens": 33923,
+        "output_tokens": 5646,
+        "tool_calls": 11,
+        "tool_successes": 11
+      },
+      {
+        "task": "inventory-reservations",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 36005,
+        "changed_files": [
+          "stock.py",
+          "reservations.py",
+          "packing.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 31068,
+        "output_tokens": 4382,
+        "tool_calls": 14,
+        "tool_successes": 11
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 22515,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 39423,
+        "output_tokens": 2307,
+        "tool_calls": 14,
+        "tool_successes": 14
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 18139,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 20327,
+        "output_tokens": 2088,
+        "tool_calls": 12,
+        "tool_successes": 10
+      },
+      {
+        "task": "tiered-checkout",
+        "runner": "claude",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 17848,
+        "changed_files": [
+          "coupons.py",
+          "currency.py",
+          "checkout.py"
+        ],
+        "requests": 7,
+        "prompt_tokens": 13361,
+        "output_tokens": 1888,
+        "tool_calls": 9,
+        "tool_successes": 7
+      },
+      {
+        "task": "regional-routing",
+        "runner": "opencode",
+        "verified": true,
+        "runner_status": "exit_0",
+        "elapsed_ms": 35621,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 13,
+        "prompt_tokens": 77012,
+        "output_tokens": 4093,
+        "tool_calls": 11,
+        "tool_successes": 11
+      },
+      {
+        "task": "regional-routing",
+        "runner": "horizon",
+        "verified": true,
+        "runner_status": "unverified",
+        "elapsed_ms": 22555,
+        "changed_files": [
+          "zones.py",
+          "shipping_cost.py",
+          "shipments.py"
+        ],
+        "requests": 8,
+        "prompt_tokens": 26276,
+        "output_tokens": 2491,
+        "tool_calls": 14,
+        "tool_successes": 11
+      }
+    ]
+  },
+  "versions": {
+    "horizon": "2.0.1",
+    "claude": "2.1.348",
+    "opencode": "2.5.1"
+  },
+  "source": {
+    "horizon_harness_commit": "2ab6dd9a",
+    "strata_profile_sha256": "116ea2ec82840959a5af50e75bb3a8e79b5ca86ad3842ab191f4fd6cda30ac8e"
+  },
+  "horizon_stress": {
+    "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+    "horizon_binary_sha256": "ce6c3b3f9ae9cf6c30256e833dc2464d0562c0eac296a88c5bf8f379af3e5c34",
+    "verifier_image": "1027b00b5e347f838a953a6788820eaa24d51a61a13570020011bb85b86ae598",
+    "results": [
+      {
+        "tracked_files": 252,
+        "rank_source_lines": 2,
+        "verified": true,
+        "functional_checks_passed": true,
+        "unrelated_source_preserved": true,
+        "unexpected_paths": [],
+        "elapsed_ms": 5442,
+        "runner_status": "unverified",
+        "tool_calls": 2,
+        "tool_successes": 2,
+        "tokens": 3177
+      },
+      {
+        "tracked_files": 1502,
+        "rank_source_lines": 662,
+        "verified": true,
+        "functional_checks_passed": true,
+        "unrelated_source_preserved": true,
+        "unexpected_paths": [],
+        "elapsed_ms": 10530,
+        "runner_status": "unverified",
+        "tool_calls": 7,
+        "tool_successes": 4,
+        "tokens": 18874
+      },
+      {
+        "tracked_files": 3002,
+        "rank_source_lines": 2042,
+        "verified": true,
+        "functional_checks_passed": true,
+        "unrelated_source_preserved": true,
+        "unexpected_paths": [],
+        "elapsed_ms": 10772,
+        "runner_status": "unverified",
+        "tool_calls": 6,
+        "tool_successes": 4,
+        "tokens": 18930
+      },
+      {
+        "tracked_files": 8002,
+        "rank_source_lines": 5402,
+        "verified": false,
+        "functional_checks_passed": false,
+        "unrelated_source_preserved": false,
+        "unexpected_paths": [],
+        "elapsed_ms": 32495,
+        "runner_status": "failed",
+        "tool_calls": 36,
+        "tool_successes": 24,
+        "tokens": 44777
+      }
+    ]
+  }
+}
