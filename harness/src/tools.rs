@@ -8,7 +8,7 @@ use schemars::{JsonSchema, schema_for};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
 
@@ -32,9 +32,12 @@ args!(Position {
 args!(Verify { scope: Option<CheckScope>, #[serde(default)] commands: Vec<Exec> });
 args!(Discover { query: Option<String>, #[serde(default)] activate: Vec<String> });
 args!(Exec {
+    #[schemars(description = "Program name or path. Use with args, or use command and shell instead.")]
     executable: Option<PathBuf>,
     #[serde(default)] args: Vec<String>,
+    #[schemars(description = "Shell command text. Requires shell and excludes executable and args.")]
     command: Option<String>,
+    #[schemars(description = "Required with command text. Omit when using executable.")]
     shell: Option<ShellKind>,
     cwd: Option<PathBuf>,
 });
@@ -182,6 +185,53 @@ pub(crate) struct ToolResult {
 }
 
 impl ToolResult {
+    pub(crate) fn observe_source(
+        &self,
+        tool: &str,
+        hashes: &mut BTreeMap<String, repo::ObservedSource>,
+    ) {
+        if !self.success {
+            return;
+        }
+        let path = match tool {
+            "read" => self.result["path"].as_str(),
+            "write" | "patch" => self.changed_files.first().map(String::as_str),
+            _ => None,
+        };
+        let (Some(path), Some(hash)) = (path, self.result["sha256"].as_str()) else {
+            return;
+        };
+        let complete = match tool {
+            "read" => {
+                self.result["first_line"].as_u64() == Some(1)
+                    && self.result["truncated"].as_bool() == Some(false)
+                    && self.result["content"].as_str().is_some_and(|content| {
+                        Some(content.lines().count() as u64) == self.result["total_lines"].as_u64()
+                    })
+            }
+            "write" => true,
+            _ => hashes.get(path).is_some_and(|file| file.complete),
+        };
+        hashes.insert(
+            path.to_owned(),
+            repo::ObservedSource {
+                hash: hash.to_owned(),
+                complete,
+            },
+        );
+    }
+
+    pub(crate) fn model_reply(&self) -> String {
+        let mut reply = json!({"success":self.success,"result":self.result});
+        if !self.changed_files.is_empty() {
+            reply["changed_files"] = json!(self.changed_files);
+        }
+        if !self.diagnostics.is_empty() {
+            reply["diagnostics"] = json!(self.diagnostics);
+        }
+        reply.to_string()
+    }
+
     pub(crate) fn success(result: Value) -> Self {
         Self {
             success: true,
@@ -223,10 +273,10 @@ macro_rules! catalog {
 }
 
 catalog! {
-    Exec(Exec), "exec", "core", "Run an approved executable or Bash, PowerShell, or CMD command in the workspace.";
-    Read(Read), "read", "core", "Read a UTF-8 file, line range, or named declaration and obtain its full-file SHA-256.";
+    Exec(Exec), "exec", "core", "Run an approved workspace command. Supply executable and args, or command text and shell. Prefer file tools for repository edits.";
+    Read(Read), "read", "core", "Read a UTF-8 file or line range with its full-file SHA-256. Named symbols are supported for Rust, JavaScript, and TypeScript.";
     Write(Write), "write", "core", "Create a new file or atomically replace all content after matching the full-file SHA-256.";
-    Patch(Patch), "patch", "core", "Resolve a named declaration, check the full-file SHA-256, apply an exact edit within its scope, and validate syntax. Omit symbol for an exact file-level edit.";
+    Patch(Patch), "patch", "core", "Replace exact old text using the current full-file SHA-256. Omit symbol for a file-level patch. Symbol scope supports Rust, JavaScript, and TypeScript.";
     Search(Search), "search", "core", "Search repository file names or contents for a literal keyword or regular expression.";
     Inspect(Inspect), "inspect", "core", "Inspect file symbols, dependencies, syntax diagnostics, and optional LSP information at a zero-based UTF-16 position.";
     Verify(Verify), "verify", "core", "Run and record approved checks, using the configured commands or repository test, build, lint, or typecheck recipes.";

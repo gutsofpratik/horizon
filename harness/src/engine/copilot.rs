@@ -1,5 +1,5 @@
 use super::{Active, Engine, Execution};
-use crate::{api::StartRun, model::Call, tools};
+use crate::{api::StartRun, model::Call, repo::ObservedSource, tools};
 use anyhow::{Context, Result, bail, ensure};
 use copilot_sdk::{
     Client, ClientMode, ClientOptions, CreateSessionOptions, MessageOptions, OwnedRuntimeOptions,
@@ -15,7 +15,7 @@ use copilot_sdk::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex as SyncMutex, Weak},
     time::Duration,
 };
@@ -74,7 +74,7 @@ impl Orchestrator {
             engine: Arc::downgrade(engine),
             state: Arc::clone(state),
             run_id: run_id.to_owned(),
-            execution: Mutex::new(()),
+            observed_hashes: Mutex::new(BTreeMap::new()),
         });
         let options = CreateSessionOptions::default()
             .with_model(endpoint.model)
@@ -236,7 +236,7 @@ struct WorkspaceTools {
     engine: Weak<Engine>,
     state: Arc<Active>,
     run_id: String,
-    execution: Mutex<()>,
+    observed_hashes: Mutex<BTreeMap<String, ObservedSource>>,
 }
 
 impl WorkspaceTools {
@@ -246,12 +246,14 @@ impl WorkspaceTools {
             .map(|entry| {
                 let function = &entry["function"];
                 let name = function["name"].as_str().expect("registered tool name");
-                let description = if name == "discover" {
-                    "List the eight tools available in this session."
-                } else {
-                    function["description"]
-                        .as_str()
-                        .expect("registered tool description")
+                let description = function["description"]
+                    .as_str()
+                    .expect("registered tool description");
+                let description = match name {
+                    "discover" => "List the eight tools available in this session.".to_owned(),
+                    "patch" => format!("{description} You may omit expected_hash after reading the target."),
+                    "write" => format!("{description} You may omit expected_hash after reading the entire target."),
+                    _ => description.to_owned(),
                 };
                 Tool::new(name)
                     .with_description(description)
@@ -271,7 +273,7 @@ struct WorkspaceTool(Arc<WorkspaceTools>);
 impl ToolHandler for WorkspaceTool {
     async fn call(&self, invocation: ToolInvocation) -> Result<ToolResult, copilot_sdk::Error> {
         let scope = &self.0;
-        let _serial = scope.execution.lock().await;
+        let mut hashes = scope.observed_hashes.lock().await;
         let Some(engine) = scope.engine.upgrade() else {
             return Ok(ToolResult::Text("The Horizon run has ended.".into()));
         };
@@ -280,8 +282,11 @@ impl ToolHandler for WorkspaceTool {
             name: invocation.tool_name,
             arguments: invocation.arguments.to_string(),
         };
-        let mut results = engine.dispatch(&scope.run_id, &scope.state, &[call]).await;
+        let mut results = engine
+            .dispatch(&scope.run_id, &scope.state, std::slice::from_ref(&call), &hashes)
+            .await;
         let result = results.pop().expect("one result for one tool call");
-        Ok(ToolResult::Text(json!(result).to_string()))
+        result.observe_source(&call.name, &mut hashes);
+        Ok(ToolResult::Text(result.model_reply()))
     }
 }

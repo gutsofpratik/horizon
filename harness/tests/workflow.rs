@@ -520,6 +520,77 @@ fn last_tool(request: &Request) -> Value {
 }
 
 #[tokio::test]
+async fn edits_with_observed_hashes_still_reject_external_changes() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let repo = temp.path().join("repo");
+    fs::create_dir(&repo)?;
+    fs::write(repo.join("a.rs"), "const A: u8 = 0;")?;
+    fs::write(repo.join("b.rs"), "const B: u8 = 0;")?;
+    let external = repo.join("b.rs");
+    let model = Arc::new(Scripted {
+        step: Default::default(),
+        next: move |step, request: Request| {
+            Ok(match step {
+                0 => {
+                    let names = request
+                        .tools
+                        .iter()
+                        .map(|tool| tool["function"]["name"].as_str().unwrap())
+                        .collect::<Vec<_>>();
+                    assert_eq!(names, ["read", "write", "patch", "discover"]);
+                    assert!(request.messages.iter().any(|message| {
+                        message["content"]
+                            .as_str()
+                            .is_some_and(|text| text.contains("b.rs (full file, sha256"))
+                    }));
+                    fs::write(&external, "const B: u8 = 5;")?;
+                    tool_turn(vec![
+                        call(
+                            "edit-a",
+                            "patch",
+                            json!({"path":"a.rs","old":"= 0","new":"= 1"}),
+                        ),
+                        call(
+                            "edit-b",
+                            "write",
+                            json!({"path":"b.rs","content":"const B: u8 = 2;"}),
+                        ),
+                    ])
+                }
+                1 => {
+                    let failure = last_tool(&request);
+                    assert_eq!(request.tools.len(), 8);
+                    assert_eq!(failure["success"], false);
+                    assert!(
+                        failure["diagnostics"][0]
+                            .as_str()
+                            .unwrap()
+                            .contains("current full-file SHA-256")
+                    );
+                    answer("Updated a.rs. b.rs changed after its initial read.")
+                }
+                _ => unreachable!(),
+            })
+        },
+    });
+    let engine = Engine::open(&temp.path().join("state"), model, Default::default())?;
+    let workspace = engine.open_workspace(&repo)?;
+    let session = engine.create_session(&workspace.id, "test session".into())?;
+    let run = engine.start(StartRun {
+        session_id: session.id,
+        intent: Intent::Modify,
+        prompt: "Update a.rs and b.rs.".into(),
+        checks: vec![],
+        skill_ids: vec![],
+    })?;
+    let finished = completed(&engine, &run.id, None).await;
+    assert_eq!(finished.status, RunStatus::Unverified);
+    assert_eq!(fs::read_to_string(repo.join("a.rs"))?, "const A: u8 = 1;");
+    assert_eq!(fs::read_to_string(repo.join("b.rs"))?, "const B: u8 = 5;");
+    Ok(())
+}
+
+#[tokio::test]
 async fn catalog_activates_on_the_following_turn_and_rolls_back_only_owned_edits() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");

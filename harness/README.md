@@ -21,6 +21,8 @@ cargo build --locked --release --manifest-path harness/Cargo.toml --features cop
 
 The binary is in Cargo’s release target directory. Run it with `--help` for options. Use `--url` and `--model` for an existing loopback OpenAI-compatible model, or `--strata-root` and `--strata-profile` for an installed Strata runtime. Use `--data-dir` for an exclusive state directory outside the repository. Tool and language-server configuration are provided through `--tool-config` and `--lsp-config`.
 
+In standalone runs, small edits with complete source in context start with file tools. Discovery, failed edits, or an answer without an edit restore the standard tool set. The harness can reuse an observed file hash for an edit and still checks that the file has not changed.
+
 ## Standalone JSON-RPC
 
 Send one UTF-8 JSON-RPC 2.0 object per stdin line. Standard output carries one response or notification per line. Use `protocol.info` for the protocol version and request-frame limit.

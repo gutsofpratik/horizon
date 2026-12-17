@@ -729,9 +729,68 @@ pub fn terms(prompt: &str) -> Vec<String> {
     words
 }
 
-pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Result<String> {
-    if words.is_empty() {
-        return Ok(String::new());
+pub(crate) fn mentioned_paths(prompt: &str) -> Vec<String> {
+    prompt
+        .split(|c: char| !(c.is_alphanumeric() || "_.-/\\".contains(c)))
+        .map(|word| word.trim_end_matches('.').trim_start_matches("./"))
+        .filter(|word| word.contains('.') || word.contains('/') || word.contains('\\'))
+        .filter(|word| !word.is_empty() && word.len() <= 512)
+        .map(|word| word.replace('\\', "/").to_ascii_lowercase())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .take(64)
+        .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn context_prioritizes_named_files_after_generic_prompt_terms() -> Result<()> {
+    let workspace = tempfile::tempdir()?;
+    let root = open_root(workspace.path())?;
+    fs::create_dir(root.join("src"))?;
+    fs::write(root.join("src/price.py"), "def price():\n    return 1\n")?;
+    fs::write(root.join("price.py"), "unrelated example")?;
+    let prompt = "Inspect current behavior carefully before completing each requested edit through ordinary project tooling. Preserve external callers, established formatting, precise output, existing interfaces, and all unrelated behavior. Then fix src\\price.py.";
+    let evidence = context(
+        &root,
+        &terms(prompt),
+        &mentioned_paths(prompt),
+        12_000,
+        &CancellationToken::new(),
+    )?;
+    assert!(
+        evidence
+            .text
+            .starts_with("\nsrc/price.py (full file, sha256 ")
+    );
+    assert!(evidence.text.contains("def price():"));
+    assert_eq!(
+        evidence.hashes["src/price.py"].hash,
+        hash("def price():\n    return 1\n")
+    );
+    Ok(())
+}
+
+#[derive(Default)]
+pub(crate) struct RetrievedContext {
+    pub text: String,
+    pub hashes: BTreeMap<String, ObservedSource>,
+}
+
+pub(crate) struct ObservedSource {
+    pub hash: String,
+    pub complete: bool,
+}
+
+pub(crate) fn context(
+    root: &Path,
+    words: &[String],
+    mentioned_paths: &[String],
+    budget: usize,
+    cancel: &CancellationToken,
+) -> Result<RetrievedContext> {
+    if words.is_empty() && mentioned_paths.is_empty() {
+        return Ok(RetrievedContext::default());
     }
     let mut matches = Vec::new();
     let mut read_budget = 2usize * 1024 * 1024;
@@ -741,11 +800,18 @@ pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Res
         }
         let path = relative(root, &full)?;
         let lower = path.to_lowercase();
-        let path_score = words
-            .iter()
-            .filter(|word| lower.contains(word.as_str()))
-            .count()
-            * 4;
+        let exact_mention = mentioned_paths.iter().any(|mentioned| {
+            lower == *mentioned
+                || lower
+                    .strip_suffix(mentioned.as_str())
+                    .is_some_and(|prefix| prefix.ends_with('/'))
+        });
+        let path_score = usize::from(exact_mention) * 100
+            + words
+                .iter()
+                .filter(|word| lower.contains(word.as_str()))
+                .count()
+                * 4;
         let mut symbol_score = 0;
         if path_score == 0
             && read_budget > 0
@@ -779,10 +845,10 @@ pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Res
         .take(5)
         .map(|(_, path)| path)
         .collect::<Vec<_>>();
-    let mut result = String::new();
+    let mut result = RetrievedContext::default();
     let mut included = std::collections::BTreeSet::new();
     for path in &seeds {
-        if cancel.is_cancelled() || result.len() >= 12000 {
+        if cancel.is_cancelled() || result.text.len() >= budget {
             break;
         }
         let Ok(text) = read(root, path) else {
@@ -790,11 +856,22 @@ pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Res
         };
         let facts = syntax(path, &text);
         included.insert(path.clone());
-        result.push_str(&format!(
-            "\n{path} (sha256 {})\n{}\n",
-            hash(&text),
+        let complete = text.len() <= 2500;
+        let coverage = if complete { "full file" } else { "preview" };
+        let digest = hash(&text);
+        result.text.push_str(&format!(
+            "\n{path} ({coverage}, sha256 {digest})\n{}\n",
             truncate(&text, 2500)
         ));
+        if result.text.len() <= budget {
+            result.hashes.insert(
+                path.clone(),
+                ObservedSource {
+                    hash: digest,
+                    complete,
+                },
+            );
+        }
         let relevant_symbols = facts
             .symbols
             .iter()
@@ -807,7 +884,7 @@ pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Res
             .map(|symbol| format!("{}:{}", symbol.name, symbol.line))
             .collect::<Vec<_>>();
         if !relevant_symbols.is_empty() {
-            result.push_str(&format!(
+            result.text.push_str(&format!(
                 "Relevant symbols: {}\n",
                 relevant_symbols.join(", ")
             ));
@@ -824,18 +901,23 @@ pub fn context(root: &Path, words: &[String], cancel: &CancellationToken) -> Res
                 })
                 .next()
             {
-                result.push_str(&format!(
+                result.text.push_str(&format!(
                     "\nDependency {path} -> {dependency}\n{}\n",
                     truncate(&source, 950)
                 ));
                 included.insert(dependency);
             }
-            if result.len() >= 12000 {
+            if result.text.len() >= budget {
                 break;
             }
         }
     }
-    Ok(truncate(&result, 12000).into())
+    result.text.truncate(
+        result
+            .text
+            .floor_char_boundary(result.text.len().min(budget)),
+    );
+    Ok(result)
 }
 
 pub(crate) fn related_sources(path: &str, import: &str) -> Vec<PathBuf> {
