@@ -1,3 +1,4 @@
+import appPackage from '../package.json' with {type:'json'};
 import {registerSpeechRoutes} from './models/speech.ts';
 import {registerMigrations} from './storage/migrations.ts';
 import {registerUpdates} from './runtime/updates.ts';
@@ -100,7 +101,7 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
   await app.register(multipart,{limits:{fileSize:10*1024*1024,files:8}});
   if(!store.get('settings','main'))store.put('settings',{id:'main',theme:'light',userName:'',model:'',providerId:'',thinking:true,toolsEnabled:true,searchProvider:'auto',searchUrl:'http://127.0.0.1:8081',searchLanguage:'en',safeSearch:1});
   if(options.desktopServices)app.post('/api/native/connect',async(request:any)=>{const body=request.body;const endpoint=new URL(body.origin);if(endpoint.protocol!=='http:'||endpoint.hostname!=='127.0.0.1'||!/^\d+$/.test(endpoint.port)||typeof body.token!=='string'||!/^[a-f0-9]{64}$/.test(body.token))throw new Error('Invalid native bridge');const response=await fetch(endpoint.origin+'/status',{headers:{Authorization:'Bearer '+body.token},signal:AbortSignal.timeout(2000)});if(!response.ok)throw new Error('Native bridge authentication failed');const capabilities=await response.json();context.ephemeral.set('nativeBridge',{origin:endpoint.origin,token:body.token,terminal:!!capabilities.terminal,updated:Date.now()});return {connected:true};});
-  app.get('/api/health',async()=>({app:'Horizon',status:'ok',storage:'ready',version:'2.0.1',desktopOwned:process.env.OPENCLAUDE_DESKTOP_OWNED==='1'}));
+  app.get('/api/health',async()=>({app:'Horizon',status:'ok',storage:'ready',version:appPackage.version,desktopOwned:process.env.OPENCLAUDE_DESKTOP_OWNED==='1'}));
   options.desktopServices?.(app,context);
   context.ephemeral.set('triggers',new Triggers(context));
   registerWebhooks(app,context);registerHttpRoutes(app,context);registerNotificationRoutes(app,context);

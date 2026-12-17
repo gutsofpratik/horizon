@@ -36,8 +36,11 @@ jobs:
       - run: npm ci
       - name: Build installer and portable ZIP
         shell: pwsh
+        env:
+          OPENCLAUDE_UPDATE_PRIVATE_KEY: ${{ !inputs.allow_unsigned && secrets.OPENCLAUDE_UPDATE_PRIVATE_KEY || '' }}
         run: |
-          $options = @('--defer-update-manifest')
+          $options = @()
+          if ('${{ inputs.allow_unsigned }}' -eq 'true') { $options += '--defer-update-manifest' }
           $hasSigning = $env:OPENCLAUDE_SIGN_CERT_SHA1 -or $env:OPENCLAUDE_SIGN_DLIB -or $env:OPENCLAUDE_SIGN_METADATA
           if ('${{ inputs.unsigned_preview }}' -eq 'true' -or ('${{ inputs.allow_unsigned }}' -eq 'true' -and -not $hasSigning)) {
             $options += '--unsigned'
@@ -109,4 +112,5 @@ jobs:
             release/*-setup.exe
             release/*-portable.zip
             release/SHA256SUMS.txt
+            release/update.json
           if-no-files-found: error
