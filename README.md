@@ -30,21 +30,26 @@
 
 [![Horizon walkthrough showing activity, a project, plugins, and the Code workspace](docs/images/v2/horizon-walkthrough.gif)](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
 
-Captured in Horizon with demo data. [Watch the MP4](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
+Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](https://github.com/gutsofpratik/horizon/releases/download/v2.0.1/Horizon-2.0.1-walkthrough.mp4)
+
+**Horizon 2.0.1 passed 30/30 coding tasks and scored 86.9/100** in the six-metric Strata benchmark. On that workload, Horizon used **26% fewer tokens per verified task** and finished a median task **2.7× as fast as Claude Code** on the same local model. Horizon passed both attempts on **10/12** repeat tasks. [See all six metrics](#harness-benchmark)
 
 ## What you can do
 
-A conversation can start with a question, turn into repo changes, and end with a brief someone else needs to read. Horizon keeps the model, project context, files, and results together as the work moves between those steps.
-
-| When you need to… | Use Horizon to… |
+| Chat with your choice of model | Edit and verify a repository |
 | --- | --- |
-| **Use the right model for each job** | Run supported models locally or connect a provider you already use. Pick the model per conversation and manage local downloads and disk usage in the model library. |
-| **Make real repository changes** | Give Code a repository and a task. The Rust harness finds context, applies focused edits, and shows tool activity and approval requests as it works. |
-| **Turn repeated prompts into skills** | Save instructions and references as reusable skills. Install skills and plugins through the catalog, or connect extra capabilities using MCP. |
-| **Keep long-running work organized** | Put related chats, files, reference material, and instructions in a project. Use project-scoped memory, follow workspace runs, and schedule recurring work with automations. |
-| **Go from research to a deliverable** | Set research source limits and domain filters, follow evidence in the activity pane, and work with documents and artifacts alongside the conversation. |
+| [![Horizon model picker showing cloud and local model categories](docs/images/v2/model-menu.png)](docs/images/v2/model-menu.png) | [![Horizon Code conversation with an example edit summary and test results](docs/images/v2/code.png)](docs/images/v2/code.png) |
+| Draft, brainstorm, or analyze documents. Run a supported local model or connect a provider, then choose the model for each conversation. | Give Code a repository and a task. It finds relevant files, makes focused edits, and surfaces tool activity, check results, and approval requests. |
 
-**Horizon 2.0.1 passed 30/30 coding tasks and scored 86.9/100** in the six-metric Strata benchmark. On that workload, Horizon used **26% fewer tokens per verified task** and finished a median task **2.7× as fast as Claude Code** on the same local model. The matched repeat measured **10/12** Horizon tasks passing both attempts. [See all six metrics](#harness-benchmark)
+| Reuse skills and connect tools | Keep context together in Projects |
+| --- | --- |
+| [![Horizon plugin catalog with reusable skills and connectors](docs/images/v2/plugins.png)](docs/images/v2/plugins.png) | [![Horizon project with conversations, instructions, files, and memory controls](docs/images/v2/project.png)](docs/images/v2/project.png) |
+| Save recurring instructions and reference material as skills. Browse plugins and connect extra tools or services through MCP. | Keep related chats, files, repository context, and instructions in one project. Give the project its own memory when the work needs separate context. |
+
+| Turn research into deliverables | Schedule recurring work |
+| --- | --- |
+| [![Horizon conversation with the activity sidebar and artifact shortcuts visible](docs/images/v2/activity-sidebar.png)](docs/images/v2/activity-sidebar.png) | [![Horizon Automations listing sample tasks and their schedules](docs/images/v2/automations.png)](docs/images/v2/automations.png) |
+| Limit research to relevant sources, follow activity, and work with documents, slides, and files beside the conversation. | Schedule a regular project brief or checklist. Preview future runs, choose the project and tools, and review run history. |
 
 ## Harness benchmark
 
@@ -67,19 +72,6 @@ Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same l
 ## What’s new in v2.0.1
 
 The Code harness supplies relevant source early, reuses file hashes already observed during the turn, and returns shorter tool results to the model. That cuts back-and-forth reads and prompt overhead. Edits still check whether files have changed on disk. [Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1)
-
-<details>
-<summary>More screenshots</summary>
-
-| Project workspace | Plugins and skills |
-| --- | --- |
-| ![Project workspace with conversations and shared instructions](docs/images/v2/project.png) | ![Plugin catalog with tools and skills](docs/images/v2/plugins.png) |
-
-| Activity sidebar | Model menu |
-| --- | --- |
-| ![Chat with activity and artifact shortcuts open](docs/images/v2/activity-sidebar.png) | ![Model menu with provider and category controls](docs/images/v2/model-menu.png) |
-
-</details>
 
 ## Install Horizon
 
