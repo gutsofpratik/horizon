@@ -44,6 +44,7 @@ export function ProjectDetailView({
  const [files,setFiles]=useState<ProjectFile[]>([]);
  const [connectors,setConnectors]=useState<any[]>([]);
  const [uploading,setUploading]=useState(false);
+ const pendingUpload=useRef<{projectId:string;files:File[];id:string}|undefined>(undefined);
  const [menuOpen,setMenuOpen]=useState(false);
  const [contextMenuOpen,setContextMenuOpen]=useState(false);
  const [instructionsModal,setInstructionsModal]=useState(false);
@@ -141,24 +142,42 @@ export function ProjectDetailView({
  };
 
  const handleUpload=async(selected:File[])=>{
-  if(!selected.length||uploading)return;
+  if(!selected.length||uploading)return false;
+  if(selected.length>8){
+   onError('Select up to eight files at a time. None of the '+selected.length+' files were uploaded.');
+   return false;
+  }
   setUploading(true);
   try{
+   const prior=pendingUpload.current;
+   const retry=prior&&prior.projectId===project.id&&prior.files.length===selected.length&&selected.every((file,index)=>{
+    const previous=prior.files[index];
+    return file.name===previous.name&&file.size===previous.size&&file.type===previous.type&&file.lastModified===previous.lastModified;
+   });
+   const batch=retry&&prior?prior:{projectId:project.id,files:selected,id:crypto.randomUUID()};
+   pendingUpload.current=batch;
    const form=new FormData();
-   form.append('uploadId',crypto.randomUUID());
-   selected.slice(0,8).forEach(f=>form.append('file',f));
+   form.append('uploadId',batch.id);
+   selected.forEach(file=>form.append('file',file));
    await api('/projects/'+encodeURIComponent(project.id)+'/files',{method:'POST',body:form});
+   pendingUpload.current=undefined;
    loadFiles();
-   await onRefresh();
-  }catch(err){onError((err as Error).message);}
+   try{await onRefresh();}catch{onError('Files saved. Reopen the project to refresh its file list.');}
+   return true;
+  }catch(err){
+   const message=(err as Error).message;
+   if((err as {status?:number}).status===409)pendingUpload.current=undefined;
+   onError(message);
+   return false;
+  }
   finally{setUploading(false);}
  };
 
  const saveTextContent=async()=>{
   if(!textTitle.trim()||!textBody.trim()||uploading)return;
   const safeName=textTitle.trim().replace(/[\\/:*?"<>|]/g,'-')+(textTitle.trim().includes('.')?'':'.txt');
-  const file=new File([textBody],safeName,{type:'text/plain'});
-  await handleUpload([file]);
+  const file=new File([textBody],safeName,{type:'text/plain',lastModified:0});
+  if(!await handleUpload([file]))return;
   setTextTitle('');
   setTextBody('');
   setTextModal(false);
@@ -288,7 +307,7 @@ export function ProjectDetailView({
       <div className="project-context-menu-wrap">
        <button type="button" className="icon-button" aria-label="Add context" aria-haspopup="menu" aria-expanded={contextMenuOpen} disabled={uploading} onClick={()=>setContextMenuOpen(o=>!o)}><Plus size={15}/></button>
        {contextMenuOpen&&<div className="conversation-menu project-context-menu" role="menu" aria-label="Add project context">
-        <button type="button" role="menuitem" onClick={()=>{setContextMenuOpen(false);fileInput.current?.click();}}><Upload size={14}/><span>Upload from device</span></button>
+        <button type="button" role="menuitem" onClick={()=>{setContextMenuOpen(false);fileInput.current?.click();}}><Upload size={14}/><span>Upload from device (up to 8 files)</span></button>
         <button type="button" role="menuitem" onClick={()=>{setContextMenuOpen(false);setTextTitle('');setTextBody('');setTextModal(true);}}><FilePlus size={14}/><span>Add text content</span></button>
         <button type="button" role="menuitem" onClick={()=>void pickFolder()}><FolderInput size={14}/><span>Select folder</span></button>
         <div className="menu-divider"/>

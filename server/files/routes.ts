@@ -1,7 +1,7 @@
 import {isGenOfficeDocument} from '../../packages/contracts/src/document-preview.ts';
 import {registerDocumentActions} from './document-actions.ts';
 import {desktopUsesNativeExecution,requestEdition} from '../runtime/edition.ts';
-import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,open,unlink,readFile,stat} from 'node:fs/promises';import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {safePath,workspaceRoot,projectKey,publicFile} from '../tools/files.ts';
+import type {FastifyInstance} from 'fastify';import type {AppContext} from '../app.ts';import {randomUUID} from 'node:crypto';import {createReadStream} from 'node:fs';import {mkdir,open,unlink,readFile,stat} from 'node:fs/promises';import {execFile,spawn} from 'node:child_process';import {promisify} from 'node:util';import {join} from 'node:path';import {safePath,workspaceRoot,projectKey,publicFile,digest} from '../tools/files.ts';
 import {z} from 'zod';
 import type {FastifyRequest} from 'fastify';
 import type {Entity} from '../storage/database.ts';import type {ToolRegistry} from '../tools/registry.ts';
@@ -34,6 +34,7 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
   let conversationId='',claimedProjectId:string|undefined,uploadId:string|undefined;
   let location:{scope:string;directory:string;ownerKey:string}|undefined;
   const files:Entity[]=[];
+  const fingerprints:string[]=[];
   let keepFiles=false;
   const target=()=>{
    if(projectId){
@@ -50,6 +51,11 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
    const saved=context.store.get('upload_batches',uploadId);
    if(!saved)return;
    if(saved.scope!==location.scope||saved.ownerKey!==location.ownerKey)throw new Error('This upload belongs to another workspace');
+   // Only replay a receipt for the same ordered batch, including the bytes.
+   if(saved.fingerprints&&(saved.fingerprints.length!==fingerprints.length||
+    saved.fingerprints.some((value:string,index:number)=>value!==fingerprints[index]))){
+    throw Object.assign(new Error('The files changed since this upload was accepted. Select them again to start a new upload.'),{statusCode:409});
+   }
    const prior=saved.fileIds.map((id:string)=>context.store.get('files',id));
    if(prior.some((file:Entity|undefined)=>!file))throw new Error('This upload was already accepted and a file was removed');
    return {files:prior.map(publicFile),project:projectId?context.store.get('projects',projectId):undefined};
@@ -68,10 +74,13 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
      const directory=await safePath(workspaceRoot({app:context,...owner}),'uploads');
      location={scope:projectKey(owner),directory,ownerKey:owner.ownerKey};
     }
-    if(receipt()){await part.toBuffer();continue;}
     const id=randomUUID(),name=part.filename.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,160).replace(/[. ]+$/,'')||'attachment';
     const absolutePath=join(location.directory,id+'-'+name);
     const bytes=await part.toBuffer();
+    if(uploadId){
+     fingerprints.push(digest(JSON.stringify([name,part.mimetype,digest(bytes)])));
+     if(context.store.get('upload_batches',uploadId))continue;
+    }
     const text=/^text\//.test(part.mimetype)||/\.(md|txt|csv|json|js|ts|tsx|jsx|py|html|css|xml|yaml|yml|log)$/i.test(name)?bytes.toString('utf8').slice(0,30000):undefined;
     await mkdir(location.directory,{recursive:true});
     const stream=await open(absolutePath,'wx',0o600);
@@ -89,7 +98,7 @@ export function registerFileRoutes(app:FastifyInstance,context:AppContext,tools:
     const fileIds=saved.map(file=>file.id);
     const previous=projectId?context.store.get('projects',projectId):undefined;
     const project=previous?context.store.put('projects',{...previous,fileIds:[...new Set([...(previous.fileIds??[]),...fileIds])]}):undefined;
-    if(uploadId)context.store.put('upload_batches',{id:uploadId,scope:location!.scope,ownerKey:location!.ownerKey,fileIds});
+    if(uploadId)context.store.put('upload_batches',{id:uploadId,scope:location!.scope,ownerKey:location!.ownerKey,fileIds,fingerprints});
     return {accepted:{files:saved.map(publicFile),project},isNew:true};
    });
    keepFiles=result.isNew;
