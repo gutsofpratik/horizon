@@ -782,3 +782,154 @@ async fn discovered_memory_and_task_tools_preserve_workspace_state() {
     );
     assert!(!engine.memories(&workspace.id).unwrap()[0].valid);
 }
+
+
+#[tokio::test]
+async fn repairs_a_failed_check_after_editing_quoted_paths_in_a_large_repository() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().join("repo");
+    let source_path = "z billing/monthly ledger.ts";
+    let rules_path = "z billing/shared rules.ts";
+    fs::create_dir_all(root.join("a fixtures"))?;
+    fs::create_dir_all(root.join("z billing"))?;
+    for number in 0..8200 {
+        fs::write(
+            root.join("a fixtures").join(format!("{number:05}.txt")),
+            "fixture",
+        )?;
+    }
+    fs::write(root.join("a fixtures/ledger.ts"), "unrelated ledger")?;
+    let untouched = (0..100)
+        .map(|index| format!("const unrelated_{index:03} = 'preserve source';\r\n"))
+        .collect::<String>();
+    let source = format!("{untouched}export function monthlyTotal() {{ return 0; }}\r\n");
+    fs::write(root.join(source_path), &source)?;
+    fs::write(root.join(rules_path), "export const rounding = 0;\n")?;
+
+    let model = Arc::new(Scripted {
+        step: Default::default(),
+        next: move |step, request: Request| {
+            let context = request
+                .messages
+                .iter()
+                .filter_map(|item| item["content"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            Ok(match step {
+                0 => {
+                    anyhow::ensure!(
+                        context.contains("z billing/monthly ledger.ts (preview,"),
+                        "the named ledger was not retrieved"
+                    );
+                    anyhow::ensure!(
+                        context.contains("z billing/shared rules.ts (full file,"),
+                        "the second named file was not retrieved"
+                    );
+                    anyhow::ensure!(
+                        context.contains("monthlyTotal() { return 0; }"),
+                        "the preview omitted the requested function"
+                    );
+                    anyhow::ensure!(
+                        !context.contains("unrelated ledger"),
+                        "retrieval included the unrelated ledger"
+                    );
+                    tool_turn(vec![
+                        call(
+                            "initial",
+                            "patch",
+                            json!({"path":source_path,"symbol":"monthlyTotal","old":"return 0;","new":"return 40;"}),
+                        ),
+                        call(
+                            "rules",
+                            "patch",
+                            json!({"path":rules_path,"old":"rounding = 0","new":"rounding = 2"}),
+                        ),
+                    ])
+                }
+                1 => {
+                    let responses = request
+                        .messages
+                        .iter()
+                        .filter(|item| item["role"] == "tool")
+                        .filter_map(|item| item["content"].as_str())
+                        .map(serde_json::from_str::<Value>)
+                        .collect::<serde_json::Result<Vec<_>>>()?;
+                    anyhow::ensure!(
+                        responses.len() == 2
+                            && responses.iter().all(|item| item["success"] == true),
+                        "initial patches failed: {responses:?}"
+                    );
+                    answer("First attempt.")
+                }
+                2 => {
+                    anyhow::ensure!(
+                        context.contains("ledger check requires 42"),
+                        "the configured check failure did not reach the repair turn"
+                    );
+                    tool_turn(vec![call(
+                        "repair",
+                        "patch",
+                        json!({"path":source_path,"symbol":"monthlyTotal","old":"return 40;","new":"return 42;"}),
+                    )])
+                }
+                3 => answer("Updated the ledger and shared rounding."),
+                _ => anyhow::bail!("unexpected model round: {step}"),
+            })
+        },
+    });
+    #[cfg(windows)]
+    let (executable, args) = (
+        "powershell.exe",
+        vec![
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "if ((Select-String -LiteralPath 'z billing/monthly ledger.ts' -SimpleMatch 'return 42;') -and (Select-String -LiteralPath 'z billing/shared rules.ts' -SimpleMatch 'rounding = 2')) {exit 0}; Write-Output 'ledger check requires 42'; exit 1",
+        ],
+    );
+    #[cfg(not(windows))]
+    let (executable, args) = (
+        "sh",
+        vec![
+            "-c",
+            "grep -Fq 'return 42;' 'z billing/monthly ledger.ts' && grep -Fq 'rounding = 2' 'z billing/shared rules.ts' || { echo 'ledger check requires 42'; exit 1; }",
+        ],
+    );
+    let check = CommandSpec {
+        executable: executable.into(),
+        args: args.into_iter().map(str::to_owned).collect(),
+        cwd: ".".into(),
+    };
+    let engine = Engine::open(&temp.path().join("state"), model, Default::default())?;
+    let open = engine.open_workspace(&root)?;
+    let session = engine.create_session(&open.id, "large repository".into())?;
+    let run = engine.start(StartRun {
+        session_id: session.id,
+        intent: Intent::Modify,
+        prompt: "Fix monthlyTotal in \u{0060}z billing\\monthly ledger.ts\u{0060} and update \"z billing/shared rules.ts\".".into(),
+        checks: vec![check],
+        skill_ids: vec![],
+    })?;
+    let result = completed(&engine, &run.id, Some(true)).await;
+    assert_eq!(result.status, RunStatus::Verified, "{:?}", result.result);
+    assert_eq!(
+        fs::read_to_string(root.join(source_path))?,
+        source.replace("return 0;", "return 42;")
+    );
+    assert_eq!(
+        fs::read_to_string(root.join(rules_path))?,
+        "export const rounding = 2;\n"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("a fixtures/ledger.ts"))?,
+        "unrelated ledger"
+    );
+    let check_statuses = engine
+        .events(&run.id, 0, 500)?
+        .into_iter()
+        .filter(|event| event.kind == "verification.finished")
+        .map(|event| event.data["status"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(check_statuses, [json!("failed"), json!("passed")]);
+    Ok(())
+}

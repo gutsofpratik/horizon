@@ -597,24 +597,38 @@ fn grammar(path: &str) -> Option<Language> {
 }
 
 pub fn syntax(path: &str, text: &str) -> Facts {
+    syntax_with_focus(path, text, &[]).0
+}
+
+fn syntax_with_focus(path: &str, text: &str, words: &[String]) -> (Facts, Option<usize>) {
     let mut facts = Facts::default();
+    let mut focus = None;
     let Some(language) = grammar(path) else {
-        return facts;
+        return (facts, focus);
     };
     let mut parser = Parser::new();
     if parser.set_language(&language).is_err() {
-        return facts;
+        return (facts, focus);
     }
     if let Some(tree) = parser.parse(text, None) {
         let mut stack = vec![tree.root_node()];
         while let Some(node) = stack.pop() {
+            if focus.is_none()
+                && !words.is_empty()
+                && let Some(name) = symbol_name(node)
+                && words
+                    .iter()
+                    .any(|word| word.eq_ignore_ascii_case(&text[name.byte_range()]))
+            {
+                focus = Some(node.start_position().row);
+            }
             add_fact(node, text, &mut facts);
             let mut cursor = node.walk();
             let children: Vec<_> = node.named_children(&mut cursor).collect();
             stack.extend(children.into_iter().rev());
         }
     }
-    facts
+    (facts, focus)
 }
 
 pub(crate) fn symbol_range(path: &str, text: &str, symbol: &str) -> Result<Range<usize>> {
@@ -731,16 +745,39 @@ pub fn terms(prompt: &str) -> Vec<String> {
 }
 
 pub(crate) fn mentioned_paths(prompt: &str) -> Vec<String> {
-    prompt
-        .split(|c: char| !(c.is_alphanumeric() || "_.-/\\".contains(c)))
-        .map(|word| word.trim_end_matches('.').trim_start_matches("./"))
-        .filter(|word| word.contains('.') || word.contains('/') || word.contains('\\'))
-        .filter(|word| !word.is_empty() && word.len() <= 512)
-        .map(|word| word.replace('\\', "/"))
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .take(64)
-        .collect()
+    fn candidate(text: &str) -> Option<String> {
+        let path = text.trim().replace('\\', "/");
+        let path = path.trim_start_matches("./");
+        (!path.is_empty()
+            && path.len() <= 512
+            && !path.contains(['\r', '\n'])
+            && (path.contains('/') || Path::new(path).extension().is_some()))
+        .then(|| path.to_owned())
+    }
+
+    fn gather(text: &str, paths: &mut BTreeSet<String>) {
+        paths.extend(
+            text.split(|c: char| !(c.is_alphanumeric() || "_.-/\\".contains(c)))
+                .filter_map(|word| candidate(word.trim_end_matches('.'))),
+        );
+    }
+
+    let mut paths = BTreeSet::new();
+    let mut rest = prompt;
+    while let Some(index) = rest.find(['\u{0060}', '"']) {
+        gather(&rest[..index], &mut paths);
+        let quote = rest.as_bytes()[index] as char;
+        rest = &rest[index + 1..];
+        let Some(end) = rest.find(quote) else { break };
+        if let Some(path) = candidate(&rest[..end]) {
+            paths.insert(path);
+        } else {
+            gather(&rest[..end], &mut paths);
+        }
+        rest = &rest[end + 1..];
+    }
+    gather(rest, &mut paths);
+    paths.into_iter().take(64).collect()
 }
 
 #[cfg(test)]
@@ -876,22 +913,27 @@ pub(crate) fn context(
         let Ok(text) = read(root, path) else {
             continue;
         };
-        let facts = syntax(path, &text);
-        included.insert(path.clone());
         let complete = text.len() <= 2500;
+        let (facts, focus) = syntax_with_focus(path, &text, if complete { &[] } else { words });
+        included.insert(path.clone());
         let coverage = if complete { "full file" } else { "preview" };
         let digest = hash(&text);
         let excerpt = if complete {
             text.clone()
         } else {
             let lines = text.lines().collect::<Vec<_>>();
-            let location = lines.iter().position(|line| {
-                let trimmed = line.trim_start();
-                let Some(declaration) = trimmed.strip_prefix("def ").or_else(|| trimmed.strip_prefix("async def ")) else {
-                    return false;
-                };
-                let name = declaration.split('(').next().unwrap_or_default();
-                words.iter().any(|word| word.eq_ignore_ascii_case(name))
+            let location = focus.or_else(|| {
+                lines.iter().position(|line| {
+                    let trimmed = line.trim_start();
+                    let Some(declaration) = trimmed
+                        .strip_prefix("def ")
+                        .or_else(|| trimmed.strip_prefix("async def "))
+                    else {
+                        return false;
+                    };
+                    let name = declaration.split('(').next().unwrap_or_default();
+                    words.iter().any(|word| word.eq_ignore_ascii_case(name))
+                })
             });
             match location {
                 Some(line) => {
