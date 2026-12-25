@@ -21,7 +21,13 @@ macro_rules! args {
 }
 
 args!(Empty {});
-args!(Read { path: String, from_line: Option<usize>, to_line: Option<usize>, symbol: Option<String> });
+args!(Read {
+    path: String,
+    from_line: Option<usize>,
+    to_line: Option<usize>,
+    #[schemars(description = "Rust, JavaScript and TypeScript only. Otherwise omit and select a line range.")]
+    symbol: Option<String>,
+});
 args!(Write { path: String, content: String, expected_hash: Option<String>, validate: Option<bool> });
 args!(Search { query: String, scope: Option<SearchScope>, #[serde(default)] regex: bool });
 args!(Inspect { path: String, position: Option<Position> });
@@ -31,16 +37,20 @@ args!(Position {
 });
 args!(Verify { scope: Option<CheckScope>, #[serde(default)] commands: Vec<Exec> });
 args!(Discover { query: Option<String>, #[serde(default)] activate: Vec<String> });
-args!(Exec {
-    #[schemars(description = "Program name or path. Use with args, or use command and shell instead.")]
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(extend("oneOf" = [
+    {"required":["executable"],"properties":{"executable":{"type":"string","minLength":1},"command":false,"shell":false}},
+    {"required":["command","shell"],"properties":{"command":{"type":"string","pattern":r"\S"},"shell":{"type":"string"},"executable":false,"args":false}}
+]))]
+pub(crate) struct Exec {
     executable: Option<PathBuf>,
-    #[serde(default)] args: Vec<String>,
-    #[schemars(description = "Shell command text. Requires shell and excludes executable and args.")]
+    #[serde(default)]
+    args: Vec<String>,
     command: Option<String>,
-    #[schemars(description = "Required with command text. Omit when using executable.")]
     shell: Option<ShellKind>,
     cwd: Option<PathBuf>,
-});
+}
 args!(SymbolQuery {
     path: String,
     position: Position
@@ -137,6 +147,16 @@ choices!(Specialist {
 });
 
 impl Exec {
+    pub(crate) fn shell_command(shell: ShellKind, command: String) -> Self {
+        Self {
+            executable: None,
+            args: vec![],
+            command: Some(command),
+            shell: Some(shell),
+            cwd: None,
+        }
+    }
+
     pub(crate) fn into_command(self) -> Result<CommandSpec> {
         let cwd = self.cwd.unwrap_or_else(|| ".".into());
         if let Some(command) = self.command {
@@ -273,10 +293,10 @@ macro_rules! catalog {
 }
 
 catalog! {
-    Exec(Exec), "exec", "core", "Run an approved workspace command. Supply executable and args, or command text and shell. Prefer file tools for repository edits.";
-    Read(Read), "read", "core", "Read a UTF-8 file or line range with its full-file SHA-256. Named symbols are supported for Rust, JavaScript, and TypeScript.";
+    Exec(Exec), "exec", "core", "Run an approved workspace command. Use executable with optional args, or command text with an explicit shell. Never mix these forms. Prefer file tools for repository edits.";
+    Read(Read), "read", "core", "Read a UTF-8 file or line range with its full-file SHA-256. Use symbol only for Rust, JavaScript, and TypeScript. For other files omit symbol and use from_line and to_line.";
     Write(Write), "write", "core", "Create a new file or atomically replace all content after matching the full-file SHA-256.";
-    Patch(Patch), "patch", "core", "Replace exact old text using the current full-file SHA-256. Omit symbol for a file-level patch. Symbol scope supports Rust, JavaScript, and TypeScript.";
+    Patch(Patch), "patch", "core", "Replace exact old text using the current full-file SHA-256. Omit symbol for a file-level patch. Use symbol only for Rust, JavaScript, and TypeScript.";
     Search(Search), "search", "core", "Search repository file names or contents for a literal keyword or regular expression.";
     Inspect(Inspect), "inspect", "core", "Inspect file symbols, dependencies, syntax diagnostics, and optional LSP information at a zero-based UTF-16 position.";
     Verify(Verify), "verify", "core", "Run and record approved checks, using the configured commands or repository test, build, lint, or typecheck recipes.";
@@ -487,6 +507,61 @@ pub(crate) fn read(args: Read, root: &Path) -> Result<ToolResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn command_forms_are_explicit_in_direct_and_nested_schemas() {
+        let schema = definition("exec")["function"]["parameters"].clone();
+        let forms = &schema["oneOf"];
+        assert_eq!(forms[0]["required"], json!(["executable"]));
+        assert_eq!(forms[0]["properties"]["shell"], false);
+        assert_eq!(forms[0]["properties"]["command"], false);
+        assert_eq!(forms[1]["required"], json!(["command", "shell"]));
+        assert_eq!(forms[1]["properties"]["executable"], false);
+        assert_eq!(forms[1]["properties"]["args"], false);
+        for name in ["process_start", "verify", "exec_parallel"] {
+            let parameters = &definition(name)["function"]["parameters"];
+            let command = if name == "process_start" {
+                parameters
+            } else {
+                &parameters["$defs"]["Exec"]
+            };
+            assert_eq!(command["oneOf"], *forms, "{name}");
+        }
+        for input in [
+            json!({"command":"echo fixture"}),
+            json!({"executable":"python","shell":"bash"}),
+        ] {
+            assert!(
+                serde_json::from_value::<Exec>(input)
+                    .unwrap()
+                    .into_command()
+                    .is_err()
+            );
+        }
+        for input in [
+            json!({"executable":"python","args":["--version"]}),
+            json!({"shell":"bash","command":"echo fixture"}),
+        ] {
+            assert!(
+                serde_json::from_value::<Exec>(input)
+                    .unwrap()
+                    .into_command()
+                    .is_ok()
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_symbols_explain_the_file_level_fallback() {
+        let error =
+            repo::symbol_range("urls.py", "def slug(text): return text", "slug").unwrap_err();
+        assert!(error.to_string().contains("omit symbol"));
+        for name in ["read", "patch"] {
+            let tool = definition(name);
+            let description = tool["function"]["description"].as_str().unwrap();
+            assert!(description.contains("Rust, JavaScript, and TypeScript"));
+        }
+    }
+
     #[test]
     fn catalog_has_eight_core_and_forty_optional_tools() {
         let mut active = BTreeSet::new();

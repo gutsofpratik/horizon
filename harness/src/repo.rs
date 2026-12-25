@@ -156,6 +156,7 @@ pub fn truncate(text: &str, max: usize) -> &str {
 #[serde(deny_unknown_fields)]
 pub struct Patch {
     pub path: String,
+    #[schemars(description = "Rust, JavaScript and TypeScript only. For other files omit this field and patch exact text.")]
     pub symbol: Option<String>,
     pub expected_hash: Option<String>,
     pub old: Option<String>,
@@ -621,7 +622,7 @@ pub(crate) fn symbol_range(path: &str, text: &str, symbol: &str) -> Result<Range
         !symbol.is_empty() && symbol.len() <= 256,
         "invalid symbol name"
     );
-    let grammar = grammar(path).context("symbol lookup is unavailable for this file type")?;
+    let grammar = grammar(path).context("Symbol lookup supports Rust, JavaScript, and TypeScript only. For other files omit symbol, read a line range, then patch exact text with the full-file hash.")?;
     let mut parser = Parser::new();
     parser.set_language(&grammar)?;
     let tree = parser

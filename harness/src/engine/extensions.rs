@@ -811,17 +811,14 @@ fn verification_recipe(root: &Path, scope: CheckScope) -> Result<CommandSpec> {
             manifest["scripts"][name].is_string(),
             "package.json has no {name} script"
         );
-        return tools::Exec {
-            executable: None,
-            args: vec![],
-            command: Some(format!("npm run {name}")),
-            shell: Some(if cfg!(windows) {
+        return tools::Exec::shell_command(
+            if cfg!(windows) {
                 tools::ShellKind::Cmd
             } else {
                 tools::ShellKind::Bash
-            }),
-            cwd: None,
-        }
+            },
+            format!("npm run {name}"),
+        )
         .into_command();
     }
     if scope == CheckScope::Test
