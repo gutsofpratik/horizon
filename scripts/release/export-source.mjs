@@ -7,11 +7,24 @@ await mkdir(target,{recursive:true});
 const ignored=new Set(['node_modules','.git','.local','.rea','.superpowers','test-results','target','gen','__pycache__','vendor','tests','test']);
 const obsolete=new Set([/* legacy training artifacts are omitted from binary packages, not silently removed from source */'src/settings/LoraAdapters.tsx','server/models/training-data.ts','server/models/training-data-advanced.ts','runtime/models/train_lora.py','runtime/models/train_qlora.py','runtime/models/qlora.py']);
 async function copy(path){await cp(join(root,path),join(target,path),{recursive:true,filter:async file=>{const rel=relative(root,file).replaceAll('\\','/');if(rel.split('/').some(part=>ignored.has(part)||/^\.env(?:\..*)?$/i.test(part)&&part!=='.env.example'))return false;if((await lstat(file)).isSymbolicLink())throw new Error('Symlink excluded: '+rel);return !/\.(?:log|sqlite(?:-wal|-shm)?|pyc|exe|dll|gguf|safetensors|zip|pem|key|pfx|p12)$/i.test(rel);}});}
-for(const path of ['src','server','runtime','src-tauri','installer','desktop','packages','third-party','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','LICENSE','THIRD_PARTY_NOTICES.md','.dockerignore','.gitattributes'])await copy(path);
+for(const path of ['src','server','runtime','harness','src-tauri','installer','desktop','packages','third-party','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','LICENSE','THIRD_PARTY_NOTICES.md','.dockerignore','.gitattributes'])await copy(path);
 await copy('scripts');
-await copy('.github/workflows');await copy('docs/inventory');await copy('docs/TOOL_CALLING_GUIDE.md');await copy('docs/HORIZON_RUNTIME_INTEGRATIONS.md');await copy('docs/superpowers/plans/openclaude-ecosystem-progress.json');await copy('public');
+await copy('.github/workflows');await copy('docs/inventory');await copy('docs/benchmarks');await copy('docs/TOOL_CALLING_GUIDE.md');await copy('docs/HORIZON_RUNTIME_INTEGRATIONS.md');await copy('docs/superpowers/plans/openclaude-ecosystem-progress.json');await copy('public');
 // The public snapshot omits the private verification suite; its workflow runs builds.
-const quality=join(target,'.github/workflows/quality.yml');await writeFile(quality,(await readFile(quality,'utf8')).replace(/\n  suites:[\s\S]*?(?=\n  native-source:)/,'').replace('Source quality and contract checks','Source quality and build checks'));
+const workflows=join(target,'.github/workflows');
+for(const name of await readdir(workflows)){
+ if(!/\.ya?ml$/.test(name))continue;
+ const path=join(workflows,name);
+ const original=await readFile(path,'utf8');
+ const workflow=original
+  .replace(/\r?\n  suites:[\s\S]*?(?=\r?\n  native-source:)/,'')
+  .replace(/^ *- run: npm run (?:test(?::[\w-]+)?|check:tool-scenarios)[ \t]*\r?\n/gm,'')
+  .replace('Source quality and contract checks','Source quality and build checks');
+ if(/\bnpm (?:run )?(?:test(?:\b|:)|check:tool-scenarios\b)/.test(workflow)){
+  throw new Error('Workflow still depends on private verification files: '+name);
+ }
+ if(workflow!==original)await writeFile(path,workflow);
+}
 await mkdir(join(target,'docs/images'),{recursive:true});await cp(join(root,'docs/images'),join(target,'docs/images'),{recursive:true});
 await cp(join(root,'README.md'),join(target,'README.md'));
 await mkdir(join(target,'skills'),{recursive:true});
@@ -32,7 +45,7 @@ for(const pkg of ecosystem.packages.filter(pkg=>pkg.license.decision==='allowed'
  await copyResource('HORIZON-PROVENANCE.json');
  try{await cp(join(folder,'UPSTREAM-NOTICES'),join(target,'skills/ecosystem/packages',key,'UPSTREAM-NOTICES'),{recursive:true});}catch(error){if(error.code!=='ENOENT')throw error;}
 }
-const pkg=JSON.parse(await readFile(join(target,'package.json'),'utf8'));for(const key of Object.keys(pkg.scripts??{}))if(key==='test'||key.startsWith('test:'))delete pkg.scripts[key];pkg.name='horizon-workspace';pkg.author='Horizon contributors';pkg.license='MIT';pkg.repository={type:'git',url:'https://github.com/gutsofpratik/Horizon.git'};pkg.scripts['release:package']='node scripts/release/package.mjs';pkg.scripts['export:source']='node scripts/release/export-source.mjs';await writeFile(join(target,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+const pkg=JSON.parse(await readFile(join(target,'package.json'),'utf8'));for(const key of Object.keys(pkg.scripts??{}))if(key==='test'||key.startsWith('test:')||key==='check:tool-scenarios')delete pkg.scripts[key];pkg.name='horizon-workspace';pkg.author='Horizon contributors';pkg.license='MIT';pkg.repository={type:'git',url:'https://github.com/gutsofpratik/Horizon.git'};pkg.scripts['release:package']='node scripts/release/package.mjs';pkg.scripts['export:source']='node scripts/release/export-source.mjs';await writeFile(join(target,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 const lock=JSON.parse(await readFile(join(target,'package-lock.json'),'utf8'));lock.name='horizon-workspace';lock.packages[''].name='horizon-workspace';lock.packages[''].license='MIT';await writeFile(join(target,'package-lock.json'),JSON.stringify(lock,null,2)+'\n');
 const ts=JSON.parse(await readFile(join(target,'tsconfig.json'),'utf8'));ts.include=ts.include?.filter(path=>path!=='tests');await writeFile(join(target,'tsconfig.json'),JSON.stringify(ts,null,2)+'\n');
 await writeFile(join(target,'.gitignore'),'node_modules/\n.local/\n.env\n.env.*\n!.env.example\n*.sqlite*\n*.log\n__pycache__/\ndist/\ndist-desktop/\n/release/\n/public-release/\nsrc-tauri/target/\nsrc-tauri/gen/\n.rea/\ntest-results/\n/vendor/\n/tests/\n/test/\n');
