@@ -7,24 +7,58 @@ export function readPlan(app:AppContext,id:string,incognito=false){return incogn
 export function savePlan(plan:any,ctx:Pick<ToolContext,'app'|'incognito'>){if(ctx.incognito){ctx.app.ephemeral.set('private-plan:'+plan.id,plan);return plan;}return ctx.app.store.put('plans',plan);}
 export function planGate(app:AppContext,conversationId:string){return app.ephemeral.get('private-plan-gate:'+conversationId)??app.store.get('plan_gates',conversationId);}
 function saveGate(gate:any,ctx:Pick<ToolContext,'app'|'incognito'>){if(ctx.incognito)ctx.app.ephemeral.set('private-plan-gate:'+gate.id,gate);else ctx.app.store.put('plan_gates',gate);}
+function savePlanState(plan:any,ctx:Pick<ToolContext,'app'|'incognito'>,approvedRunId?:string){
+ const save=()=>{
+  const updated=savePlan(plan,ctx);
+  saveGate({id:plan.conversationId,planId:plan.id,revision:plan.revision,status:plan.status,approvedRunId},ctx);
+  return updated;
+ };
+ return ctx.incognito?save():ctx.app.store.transaction(save);
+}
+
+function planDecision(plan:any,approved:boolean,feedback?:string){
+ return {...plan,status:approved?'approved':'changes_requested',
+  ...(approved?{approvedAt:new Date().toISOString(),approvedBy:'user'}:{feedback})};
+}
+
 export function planningLocked(ctx:ToolContext,settings:any){const gate=planGate(ctx.app,ctx.conversationId);return gate?.status==='awaiting_approval'||gate?.status==='changes_requested'||gate?.status==='approved'&&!gate.approvedRunId||(ctx.taskMode??settings.composerMode)==='plan'&&!(gate?.status==='approved'&&gate.approvedRunId===ctx.runId);}
 export function conversationPlans(app:AppContext,id:string,incognito=false){const plans=incognito?[...app.ephemeral.entries()].filter(([key])=>key.startsWith('private-plan:')).map(([,value])=>value):app.store.list('plans');return plans.filter(plan=>plan.conversationId===id);}
 
 export async function proposePlan(args:{title:string;tasks:string[]},ctx:ToolContext){
  if(!ctx.runId||ctx.runId.startsWith('manual:'))throw fault('RUN_REQUIRED','Propose a plan from an active assistant response.');
- const plan=savePlan({id:randomUUID(),conversationId:ctx.conversationId,runId:ctx.runId,messageId:ctx.messageId,revision:1,title:args.title,status:'awaiting_approval',tasks:args.tasks.map(text=>({id:randomUUID(),text,status:'pending'})),createdAt:new Date().toISOString()},ctx);
- saveGate({id:ctx.conversationId,planId:plan.id,revision:plan.revision,status:'awaiting_approval'},ctx);
+ const plan=savePlanState({id:randomUUID(),conversationId:ctx.conversationId,runId:ctx.runId,messageId:ctx.messageId,revision:1,title:args.title,status:'awaiting_approval',tasks:args.tasks.map(text=>({id:randomUUID(),text,status:'pending'})),createdAt:new Date().toISOString()},ctx);
  return new Promise((resolve,reject)=>{
-  const key='plan-waiter:'+plan.id;let done=false;
-  const finish=(approved:boolean,feedback?:string)=>{
-   if(done)return;done=true;ctx.signal.removeEventListener('abort',abort);ctx.app.ephemeral.delete(key);
-   const updated=savePlan({...plan,status:approved?'approved':'changes_requested',...(approved?{approvedAt:new Date().toISOString(),approvedBy:'user'}:{feedback})},ctx);
-   saveGate({id:ctx.conversationId,planId:plan.id,revision:plan.revision,status:updated.status,...(approved?{approvedRunId:ctx.runId}:{} )},ctx);
-   ctx.emit('plan.resolved',{plan:updated});
-   resolve({plan:updated,user_approval:{approved,actor:'user',source:'plan_approval_button',plan_id:plan.id,revision:plan.revision,...(feedback?{feedback}:{})},summary:approved?'The user approved this exact plan using the approval button. Proceed with its tasks and update their statuses. Other tool permissions still apply.':'The user requested changes. Remain in read-only planning, address the feedback and propose a revised plan.'});
+  const key='plan-waiter:'+plan.id;
+  let done=false;
+  const clear=()=>{
+   done=true;
+   ctx.signal.removeEventListener('abort',abort);
+   ctx.app.ephemeral.delete(key);
   };
-  const abort=()=>{if(done)return;done=true;ctx.signal.removeEventListener('abort',abort);ctx.app.ephemeral.delete(key);reject(fault('CANCELLED','Plan approval was interrupted. The saved plan remains unapproved.'));};
-  ctx.app.ephemeral.set(key,{finish,runId:ctx.runId,conversationId:ctx.conversationId});ctx.signal.addEventListener('abort',abort,{once:true});ctx.emit('plan.proposed',{plan});ctx.emit('model.status',{messageId:ctx.messageId,phase:'approval'});if(ctx.signal.aborted)abort();
+  const finish=(approved:boolean,feedback?:string)=>{
+   if(done)return;
+   const updated=savePlanState(planDecision(plan,approved,feedback),ctx,approved?ctx.runId:undefined);
+   clear();
+   try{ctx.emit('plan.resolved',{plan:updated});}
+   finally{
+    resolve({plan:updated,user_approval:{approved,actor:'user',source:'plan_approval_button',plan_id:plan.id,revision:plan.revision,...(feedback?{feedback}:{})},summary:approved?'The user approved this exact plan using the approval button. Proceed with its tasks and update their statuses. Other tool permissions still apply.':'The user requested changes. Remain in read-only planning, address the feedback and propose a revised plan.'});
+   }
+  };
+  const abort=()=>{
+   if(done)return;
+   clear();
+   reject(fault('CANCELLED','Plan approval was interrupted. The saved plan remains unapproved.'));
+  };
+  ctx.app.ephemeral.set(key,{finish,runId:ctx.runId,conversationId:ctx.conversationId});
+  ctx.signal.addEventListener('abort',abort,{once:true});
+  if(ctx.signal.aborted){abort();return;}
+  try{
+   ctx.emit('plan.proposed',{plan});
+   ctx.emit('model.status',{messageId:ctx.messageId,phase:'approval'});
+  }catch(error){
+   clear();
+   reject(error);
+  }
  });
 }
 
@@ -35,8 +69,7 @@ export function resolvePlanFromUser(app:AppContext,conversation:any,id:string,re
  if(plan.messageId){const messages=new Map<string,any>((conversation.messages??[]).map((message:any)=>[message.id,message]));let cursor=conversation.headId;const seen=new Set<string>();while(cursor&&!seen.has(cursor)){seen.add(cursor);cursor=messages.get(cursor)?.parentId;}if(!seen.has(plan.messageId))throw fault('PLAN_APPROVAL_CONFLICT','This plan belongs to a different conversation branch. Return to its branch or request a new plan.');}
  const waiter=app.ephemeral.get('plan-waiter:'+id);
  if(waiter){waiter.finish(approved,feedback);return {plan:readPlan(app,id,!!conversation.incognito),resumed:true};}
- const updated=savePlan({...plan,status:approved?'approved':'changes_requested',...(approved?{approvedAt:new Date().toISOString(),approvedBy:'user'}:{feedback})},{app,incognito:!!conversation.incognito});
- saveGate({id:conversation.id,planId:id,revision,status:updated.status},{app,incognito:!!conversation.incognito});
+ const updated=savePlanState(planDecision(plan,approved,feedback),{app,incognito:!!conversation.incognito});
  return {plan:updated,resumed:false};
 }
 export function bindApprovedPlan(app:AppContext,conversation:any,id:string,runId:string){

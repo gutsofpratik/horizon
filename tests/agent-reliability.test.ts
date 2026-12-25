@@ -13,7 +13,7 @@ import {registerCodeAdvancedTools} from '../server/tools/code-advanced.ts';
 import {makeTaskScope,scopeAllows} from '../server/tools/task-routing.ts';
 import {CodingCompletion} from '../server/agent/coding-completion.ts';
 import {buildContext} from '../server/agent/context.ts';
-import {normalizeEvents} from '../server/providers/streams.ts';
+import {IncompleteToolStreamError,normalizeEvents} from '../server/providers/streams.ts';
 import {executeToolBatch} from '../server/agent/tool-batch.ts';
 import {contextCharacters} from '../server/agent/token-budget.ts';
 import {ModelBalancer} from '../server/models/balancer.ts';
@@ -52,6 +52,45 @@ test('OpenAI finish then usage then DONE preserves usage exactly once',async()=>
  const events=[];for await(const event of normalizeEvents(records(),'openai'))events.push(event);
  assert.deepEqual(events,[{type:'done',reason:'stop',usage:{prompt_tokens:123,completion_tokens:5}}]);
 });
+test('OpenAI tool calls require an explicit finish before they can execute',async()=>{
+ const pending={choices:[{delta:{tool_calls:[{index:0,id:'call_pending',function:{name:'files_write',arguments:'{"path":"pending.txt","text":"pending"}'}}]}}]};
+ for(const disconnect of [false,true]){
+  const events:any[]=[];
+  async function* records(){
+   yield pending;
+   if(disconnect)throw new TypeError('terminated');
+   yield {__done:true};
+  }
+  await assert.rejects(async()=>{
+   for await(const event of normalizeEvents(records(),'openai'))events.push(event);
+  },IncompleteToolStreamError);
+  assert.deepEqual(events.map(event=>event.type),['tool_progress']);
+ }
+});
+
+test('OpenAI completion releases the stream and preserves already confirmed tool calls',async()=>{
+ async function* confirmed(){
+  yield {choices:[{delta:{tool_calls:[{index:0,id:'call_confirmed',function:{name:'files_read',arguments:'{"path":"report.txt"}'}}]}}]};
+  yield {choices:[{delta:{},finish_reason:'tool_calls'}]};
+  throw new TypeError('terminated');
+ }
+ const confirmedEvents=[];
+ for await(const event of normalizeEvents(confirmed(),'openai'))confirmedEvents.push(event);
+ assert.deepEqual(confirmedEvents.map(event=>event.type),['tool_progress','tool_call','done']);
+ let released=false;
+ async function* completed(){
+  try{
+   yield {choices:[{delta:{content:'Report complete.'},finish_reason:'stop'}]};
+   yield {__done:true};
+   assert.fail('The stream was read past its end marker');
+  }finally{released=true;}
+ }
+ const completedEvents=[];
+ for await(const event of normalizeEvents(completed(),'openai'))completedEvents.push(event);
+ assert.deepEqual(completedEvents.map(event=>event.type),['content','done']);
+ assert.equal(released,true);
+});
+
 test('repository search exposes pagination and finds files beyond the first 300',async()=>fixture(async(registry,ctx,root)=>{
  for(let i=0;i<305;i++)await writeFile(join(root,String(i).padStart(4,'0')+'.txt'),i===304?'needle':'ordinary');
  const handler=registry.tools.get('files_search')!.handler;
