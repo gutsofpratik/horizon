@@ -91,6 +91,32 @@ test('OpenAI completion releases the stream and preserves already confirmed tool
  assert.equal(released,true);
 });
 
+test('OpenAI batches validate duplicate IDs before dispatch and respect tool indexes',async()=>{
+ const action=(index:number,id:string,name:string)=>({choices:[{delta:{tool_calls:[{index,id,function:{name,arguments:'{}'}}]}}]});
+ const finish={choices:[{delta:{},finish_reason:'tool_calls'}]};
+ for(const duplicate of [false,true]){
+  const calls:string[]=[];
+  async function* records(){
+   yield action(1,'second','files_read');
+   yield action(0,duplicate?'second':'first','files_write');
+   yield finish;
+   yield {__done:true};
+  }
+  const collect=async()=>{
+   for await(const event of normalizeEvents(records(),'openai')){
+    if(event.type==='tool_call')calls.push(event.name);
+   }
+  };
+  if(duplicate){
+   await assert.rejects(collect,IncompleteToolStreamError);
+   assert.deepEqual(calls,[]);
+  }else{
+   await collect();
+   assert.deepEqual(calls,['files_write','files_read']);
+  }
+ }
+});
+
 test('repository search exposes pagination and finds files beyond the first 300',async()=>fixture(async(registry,ctx,root)=>{
  for(let i=0;i<305;i++)await writeFile(join(root,String(i).padStart(4,'0')+'.txt'),i===304?'needle':'ordinary');
  const handler=registry.tools.get('files_search')!.handler;

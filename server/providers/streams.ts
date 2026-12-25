@@ -1,8 +1,8 @@
 import {randomUUID} from 'node:crypto';
 
 export class IncompleteToolStreamError extends Error {
- constructor(options?:ErrorOptions){
-  super('The model stream ended before confirming its tool calls. No tool was executed.',options);
+ constructor(options?:ErrorOptions & {detail?:string}){
+  super(options?.detail??'The model stream ended before confirming its tool calls. No tool was executed.',options);
  }
 }
 function toolArguments(value:any){try{const parsed=typeof value==='string'?JSON.parse(value||'{}'):value;if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Arguments must be a JSON object');return {arguments:parsed};}catch{return {arguments:{},argumentError:'Tool arguments were malformed or incomplete JSON. Reissue a native function call with a complete JSON object matching the tool schema; no action was executed.'};}}
@@ -41,8 +41,14 @@ export async function* normalizeEvents(records:AsyncIterable<any>,provider:'olla
      if(calls.size&&!['stop','tool_calls','function_call'].includes(choice.finish_reason)){
       throw new Error('Model tool generation did not complete: '+choice.finish_reason+'; no tool was executed');
      }
-     for(const call of calls.values()){
-      if(!call.name)throw new Error('Missing tool name');
+     const batch=[...calls.entries()].sort(([left],[right])=>left-right).map(([,call])=>call);
+     if(new Set(batch.map(call=>call.id)).size!==batch.length){
+      throw new IncompleteToolStreamError({detail:'The model returned multiple calls with the same tool-call ID. No tool was executed.'});
+     }
+     if(batch.some(call=>!call.name)){
+      throw new IncompleteToolStreamError({detail:'The model returned a tool call without a name. No tool was executed.'});
+     }
+     for(const call of batch){
       yield {type:'tool_call',id:call.id,name:call.name,...toolArguments(call.arguments),...(call.argumentError?{arguments:{},argumentError:call.argumentError}:{})};
      }
      finished=true;
