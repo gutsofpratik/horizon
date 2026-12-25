@@ -23,4 +23,4 @@ export async function withWorkspaceWriteLock<T>(key:string,signal:AbortSignal,op
   if(tails.get(key)===tail)void tail.then(()=>{if(tails.get(key)===tail)tails.delete(key);});
  }
 }
-export const mutatesWorkspace=(name:string)=>/^(files_(write|patch|append|copy|move|delete|batch_edit|revert)|directory_(create|copy|move|delete)|archive_(extract|create)|data_(write_csv|write_json|convert)|artifact_(save|create|update|patch|draft_finish|export))$/.test(name);
+export const mutatesWorkspace=(name:string)=>/^(files_(write|patch|append|copy|move|delete|batch_edit|revert)|directory_(create|copy|move|delete)|archive_(extract|create)|data_(write_csv|write_json|convert)|artifact_(save|create|update|patch|draft_(start|resume|write|finish)|export))$/.test(name);

@@ -18,3 +18,13 @@ export function requestedArtifactRevision(ctx:ToolContext):any{
  const revision=changes&&(explicit||implicit)&&!/\b(?:new|another|separate|other)\s+(?:html\s+)?artifacts?\b/i.test(request);
  if(revision)return artifactById(conversation.activeArtifactId,ctx);
 }
+
+export async function latestArtifact(id:string,ctx:ToolContext){
+  const artifact=artifactById(id,ctx);
+  const revisions=ctx.app.ephemeral.get('fileRevisions');
+  const file=artifact.sourceFileId&&!ctx.incognito&&ctx.app.store.get('files',artifact.sourceFileId);
+  if(!revisions||!file)return artifact;
+  try{await revisions.record(file,'external-edit');}
+  catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+  return artifactById(id,ctx);
+}
