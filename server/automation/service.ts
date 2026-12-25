@@ -67,6 +67,10 @@ export class Automations {
   const previous=this.app.store.get('automation_jobs',id);
   if(previous?.archivedAt)throw new Error('Restore this automation before editing it');
   if(!previous&&this.list().filter(job=>!job.archivedAt).length>=100)throw new Error('Maximum of 100 automation jobs reached');
+  if(before&&!previous)throw new Error('This automation was removed while editing. Refresh and try again.');
+  if(previous&&(!before||!sameCalendar(previous.calendar,before.calendar))){
+   throw new Error('The schedule changed while editing. Refresh before saving.');
+  }
   const preserve=previous&&sameCalendar(previous.calendar,input.calendar);
   const nextRunAt=preserve?previous.nextRunAt:recalculated;
   if(!nextRunAt&&input.enabled)throw new Error('Choose a future occurrence');
