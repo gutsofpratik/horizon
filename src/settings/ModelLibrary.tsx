@@ -6,8 +6,63 @@ export function ModelLibrary({onError,onRefresh,recommendation,modelKind,browseO
  const [browsing,setBrowsing]=useState(!!recommendation||browseOnly||detailOnly||modelKind==='voice');const [budget,setBudget]=useState<number|null>(null);const [loadingMore,setLoadingMore]=useState(false);const [cursor,setCursor]=useState<string|null>(null);const sentinel=useRef<HTMLDivElement>(null),paging=useRef(false),generation=useRef(0);const [tier,setTier]=useState<any>(recommendation??null); const [kind,setKind]=useState(modelKind??'chat'); const [filterOpen,setFilterOpen]=useState(false); const [compatOnly,setCompatOnly]=useState(false); const [query,setQuery]=useState(modelKind==='voice'?'whisper':''),[format,setFormat]=useState(modelKind==='voice'?'safetensors':'gguf'),[models,setModels]=useState<any[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(''),[downloads,setDownloads]=useState<any[]>([]),[selection,setSelection]=useState<any>(null),[error,setError]=useState(''),[reason,setReason]=useState('');
  useEffect(()=>{setTier(recommendation??null);},[recommendation]);
  const fail=(error:any)=>{const text=String(error?.message??error);setError(text);onError(text);};
- useEffect(()=>{if(!browsing)return;let alive=true;generation.current++;setModels([]);setCursor(null);const timer=setTimeout(()=>{setLoading(true);setError('');api('/model-library/catalog?q='+encodeURIComponent(query)+'&format='+format+'&kind='+kind).then(data=>{if(alive){setModels(data.models);setBudget(data.hardware?.weightBudgetGiB??null);setCursor(data.nextCursor??null);setReason(data.reason??'');}}).catch(error=>{if(alive)fail(error);}).finally(()=>{if(alive)setLoading(false);});},350);return()=>{alive=false;clearTimeout(timer);};},[query,format,kind,browsing]);
- const loadMore=async()=>{if(!cursor||paging.current||loading)return;const page=cursor,version=generation.current;paging.current=true;setLoadingMore(true);try{const data=await api('/model-library/catalog?q='+encodeURIComponent(query)+'&format='+format+'&kind='+kind+'&cursor='+encodeURIComponent(page));if(version!==generation.current)return;setModels(previous=>[...previous,...data.models.filter((item:any)=>!previous.some(existing=>existing.id===item.id))]);setCursor(data.nextCursor&&data.nextCursor!==page?data.nextCursor:null);}catch(error){if(version===generation.current)fail(error);}finally{paging.current=false;setLoadingMore(false);}};
+ const catalogUrl='/model-library/catalog?q='+encodeURIComponent(query)+'&format='+format+'&kind='+kind;
+ useEffect(()=>{
+  const version=++generation.current;
+  paging.current=false;
+  setLoadingMore(false);
+  setLoading(browsing);
+  setModels([]);
+  setCursor(null);
+  if(!browsing)return;
+  const controller=new AbortController();
+  const timer=setTimeout(async()=>{
+   setError('');
+   try{
+    const data=await api(catalogUrl,{signal:controller.signal});
+    if(version!==generation.current)return;
+    setModels(data.models);
+    setBudget(data.hardware?.weightBudgetGiB??null);
+    setCursor(data.nextCursor??null);
+    setReason(data.reason??'');
+   }catch(error){
+    if(version===generation.current)fail(error);
+   }finally{
+    if(version===generation.current)setLoading(false);
+   }
+  },350);
+  return ()=>{
+   ++generation.current;
+   controller.abort();
+   clearTimeout(timer);
+  };
+ },[catalogUrl,browsing]);
+ const loadMore=async()=>{
+  if(!cursor||paging.current||loading||!browsing)return;
+  const page=cursor,version=generation.current;
+  paging.current=true;
+  setLoadingMore(true);
+  try{
+   const data=await api(catalogUrl+'&cursor='+encodeURIComponent(page));
+   if(version!==generation.current)return;
+   setModels(previous=>{
+    const ids=new Set(previous.map(model=>model.id));
+    return [...previous,...data.models.filter((item:any)=>{
+     if(ids.has(item.id))return false;
+     ids.add(item.id);
+     return true;
+    })];
+   });
+   setCursor(data.nextCursor&&data.nextCursor!==page?data.nextCursor:null);
+  }catch(error){
+   if(version===generation.current)fail(error);
+  }finally{
+   if(version===generation.current){
+    paging.current=false;
+    setLoadingMore(false);
+   }
+  }
+ };
  useEffect(()=>{if(!cursor||loading||!sentinel.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void loadMore();},{rootMargin:'180px'});observer.observe(sentinel.current);return()=>observer.disconnect();},[cursor,loading,loadingMore,query,format,kind]);
  const [limit,setLimit]=useState(0),[limitBusy,setLimitBusy]=useState(false);
  useEffect(()=>{
@@ -27,12 +82,32 @@ export function ModelLibrary({onError,onRefresh,recommendation,modelKind,browseO
  useEffect(()=>{let active=true;const load=()=>api('/model-library/downloads').then(data=>{if(active)setDownloads(data.downloads);}).catch(()=>{});void load();const timer=setInterval(load,1000);return()=>{active=false;clearInterval(timer);};},[]);
  const controlDownload=async(id:string,action:string)=>{try{await api('/model-library/downloads/'+id+'/'+action,{method:'POST'});await refreshDownloads();onRefresh();}catch(error){fail(error);}};
  useEffect(()=>{if(!selection)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!busy)setSelection(null);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[selection,busy]);
- useEffect(()=>{if(!browsing)return;let alive=true;const sync=()=>{api('/model-library/catalog?q='+encodeURIComponent(query)+'&format='+format+'&kind='+kind).then(data=>{if(alive){
-   const fresh=new Map<string,any>(data.models.map((model:any)=>[model.id,model]));
-   setModels(previous=>previous.map(model=>fresh.get(model.id)??model));
-   setBudget(data.hardware?.weightBudgetGiB??null);
-   setReason(data.reason??'');
-  }}).catch(()=>{});};const timer=setInterval(sync,30000);window.addEventListener('focus',sync);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',sync);};},[query,format,kind,browsing]);
+ useEffect(()=>{
+  if(!browsing)return;
+  const controller=new AbortController();
+  let syncing=false;
+  const sync=async()=>{
+   if(syncing)return;
+   syncing=true;
+   try{
+    const data=await api(catalogUrl,{signal:controller.signal});
+    if(controller.signal.aborted)return;
+    const fresh=new Map<string,any>(data.models.map((model:any)=>[model.id,model]));
+    setModels(previous=>previous.map(model=>fresh.get(model.id)??model));
+    setBudget(data.hardware?.weightBudgetGiB??null);
+    setReason(data.reason??'');
+   }catch{
+    // Keep the loaded catalog usable when a background refresh fails.
+   }finally{syncing=false;}
+  };
+  const timer=setInterval(sync,30000);
+  window.addEventListener('focus',sync);
+  return ()=>{
+   controller.abort();
+   clearInterval(timer);
+   window.removeEventListener('focus',sync);
+  };
+ },[catalogUrl,browsing]);
  const inspect=async(model:any,mode:string)=>{setBusy(model.id);setError('');try{const source=await api('/model-library/source?repo='+encodeURIComponent(model.id));const variants=source.ggufFiles??[];const cap=tier?.maxWeightGiB??hardwareBudget??budget??0;const fitting=variants.filter((file:any)=>file.size&&file.size/1024**3<=cap);const available=mode==='detail'?variants:(fitting.length?fitting:variants);const preferred=(fitting.length?fitting:available).find((file:any)=>/q4_k_m/i.test(file.name))??(fitting.length?fitting:available).find((file:any)=>/q4/i.test(file.name))??available[0];const useGguf=kind!=='voice'&&(format==='gguf'||format==='all'&&variants.length>0);
  const useSafe=source.safetensorsFiles?.length&&(kind==='voice'||source.engine!=='mlx'||model.formats?.includes('mlx')||format==='mlx');
  setSelection({model,source,mode,variants:available,allVariants:variants,fittingCount:fitting.length,file:useGguf?preferred?.name:(useSafe?'safetensors':''),preferredGguf:preferred?.name,useGguf,
