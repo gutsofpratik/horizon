@@ -115,7 +115,9 @@ impl Drop for ProcessGroup {
 
 pub fn resolve_executable(path: &Path) -> Result<PathBuf> {
     if path.is_absolute() {
-        let resolved = path.canonicalize().context("executable is not installed")?;
+        let resolved = canonical_executable(path).context(
+            "executable is not installed or cannot be resolved; use a concrete interpreter path",
+        )?;
         ensure!(resolved.is_file(), "expected an executable file");
         validate_binary_path(&resolved)?;
         return Ok(resolved);
@@ -130,7 +132,13 @@ pub fn resolve_executable(path: &Path) -> Result<PathBuf> {
         "use an executable name on PATH or an absolute executable path"
     );
     let search = std::env::var_os("PATH").unwrap_or_default();
-    for dir in std::env::split_paths(&search).filter(|dir| dir.is_absolute()) {
+    find_executable(name, std::env::split_paths(&search))
+}
+
+fn find_executable(name: &str, paths: impl Iterator<Item = PathBuf>) -> Result<PathBuf> {
+    #[cfg(windows)]
+    let mut skipped_alias = false;
+    for dir in paths.filter(|dir| dir.is_absolute()) {
         #[cfg(windows)]
         let candidate = if name.ends_with(".exe") {
             dir.join(name)
@@ -139,11 +147,48 @@ pub fn resolve_executable(path: &Path) -> Result<PathBuf> {
         };
         #[cfg(not(windows))]
         let candidate = dir.join(name);
+        #[cfg(windows)]
+        if is_execution_alias(&candidate) {
+            skipped_alias = true;
+            continue;
+        }
         if candidate.is_file() {
-            return Ok(candidate.canonicalize()?);
+            let resolved = candidate.canonicalize()?;
+            validate_binary_path(&resolved)?;
+            return Ok(resolved);
         }
     }
+    #[cfg(windows)]
+    if skipped_alias {
+        anyhow::bail!(
+            "Windows App Execution Alias for {name} cannot be verified. Supply the absolute path to the installed interpreter .exe or add its directory to PATH."
+        );
+    }
     anyhow::bail!("executable {name} was not found on PATH")
+}
+
+// App execution links redirect at launch. Approving their placeholder would
+// not identify the executable that Windows eventually runs.
+#[cfg(windows)]
+fn is_execution_alias(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    let Some(dir) = path.parent() else {
+        return false;
+    };
+    dir.file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("WindowsApps"))
+        && path.symlink_metadata().is_ok_and(|metadata| {
+            metadata.file_attributes() & 0x400 != 0 // FILE_ATTRIBUTE_REPARSE_POINT
+        })
+}
+
+fn canonical_executable(path: &Path) -> Result<PathBuf> {
+    #[cfg(windows)]
+    ensure!(
+        !is_execution_alias(path),
+        "Windows App Execution Alias cannot be verified. Use the absolute path to the installed interpreter .exe."
+    );
+    Ok(path.canonicalize()?)
 }
 
 fn validate_binary_path(path: &Path) -> Result<()> {
@@ -555,4 +600,27 @@ async fn managed_output_uses_cursors_and_stop_is_workspace_scoped() {
     })
     .await
     .unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn path_search_can_skip_unverifiable_windows_aliases() {
+    let Some(local) = std::env::var_os("LOCALAPPDATA") else {
+        return;
+    };
+    let aliases = PathBuf::from(local).join("Microsoft/WindowsApps");
+    let alias = aliases.join("python.exe");
+    if !is_execution_alias(&alias) {
+        return;
+    }
+    let error = find_executable("python", [aliases.clone()].into_iter()).unwrap_err();
+    assert!(error.to_string().contains("absolute path"));
+    assert!(resolve_executable(&alias).is_err());
+    let dir = tempfile::tempdir().unwrap();
+    let python = dir.path().join("python.exe");
+    std::fs::write(&python, b"fixture").unwrap();
+    assert_eq!(
+        find_executable("python", [aliases, dir.path().to_owned()].into_iter()).unwrap(),
+        python.canonicalize().unwrap()
+    );
 }
