@@ -16,21 +16,26 @@ export function splitGgufSets<T extends ModelFile>(files:T[]){
  return [...sets.values()].filter(set=>set.members.size===set.total).map(set=>[...set.members].sort(([a],[b])=>a-b).map(([,item])=>item));
 }
 
-export async function modelDownloadPlan<T extends ModelFile>(files:T[],readIndex:()=>Promise<any>){
- const names=new Set(files.map(file=>file.name));const support=files.filter(file=>resources.has(file.name)).map(file=>file.name);
+export function modelGgufVariants<T extends ModelFile>(files:T[]){
  const projectorFiles=files.filter(file=>/\.gguf$/i.test(file.name)&&/(?:^|[/_.-])(?:mmproj|projector)(?:[_.-]|$)/i.test(file.name));
  const ggufWeights=files.filter(file=>/\.gguf$/i.test(file.name)&&!projectorFiles.includes(file));
  const sets=splitGgufSets(ggufWeights);
  const split=sets.map(members=>({
-  ...members[0],size:members.every(file=>typeof file.size==='number')?members.reduce((total,file)=>total+(file.size??0),0):undefined,shards:members.map(file=>file.name),
+  ...members[0],size:members.every(file=>file.size!==undefined&&Number.isFinite(file.size)&&file.size>0)?members.reduce((total,file)=>total+(file.size??0),0):undefined,shards:members.map(file=>file.name),
  }));
  const gguf=[...ggufWeights.filter(file=>!/-\d+-of-\d+\.gguf$/i.test(file.name)),...split];
  const splitExcluded=ggufWeights.filter(file=>/-\d+-of-\d+\.gguf$/i.test(file.name)).length-sets.reduce((total,files)=>total+files.length,0);
+ return {ggufFiles:gguf,projectorFiles,splitExcluded};
+}
+
+export async function modelDownloadPlan<T extends ModelFile>(files:T[],readIndex:()=>Promise<any>){
+ const names=new Set(files.map(file=>file.name));const support=files.filter(file=>resources.has(file.name)).map(file=>file.name);
+ const variants=modelGgufVariants(files);
  let safetensorsFiles:string[]=[];let reason='';
  if(names.has('config.json')){
   if(names.has('model.safetensors.index.json')){const index=await readIndex();const shards=[...new Set(Object.values(index.weight_map??{}))];if(!shards.length||shards.some(name=>typeof name!=='string'||!name.endsWith('.safetensors')||!names.has(name)||name.split(/[\\/]/).includes('..')))throw new Error('The model shard index references missing or unsafe weight files');safetensorsFiles=[...support,'model.safetensors.index.json',...shards as string[]];}
   else if(names.has('model.safetensors'))safetensorsFiles=[...support,'model.safetensors'];
   else if(files.some(file=>file.name.endsWith('.safetensors')))reason='This repository contains alternate weight files without a standard model index. Choose an unambiguous model repository or import the complete local folder from Models.';
  }
- return {safetensorsFiles,ggufFiles:gguf,projectorFiles,resources:support,splitExcluded,reason};
+ return {safetensorsFiles,...variants,resources:support,reason};
 }

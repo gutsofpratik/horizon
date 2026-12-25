@@ -1,3 +1,4 @@
+import {modelGgufVariants} from './download-plan.ts';
 import {modelHardware,modelParameterBillions} from './hardware.ts';
 import {speechArchitectures} from './speech.ts';
 function baseModelPublisher(tags:unknown){
@@ -7,6 +8,10 @@ function baseModelPublisher(tags:unknown){
   const base=tag.match(/^base_model:(?:(?:quantized|finetune|adapter|merge):)?([a-z0-9][a-z0-9._-]{0,79})\/[a-z0-9._-]+$/i);
   if(base)return base[1];
  }
+}
+function positiveNumber(value:unknown){
+ const number=Number(value);
+ return Number.isFinite(number)&&number>0?number:null;
 }
 const cache=new Map<string,{expires:number;value:any}>();
 async function fetchCatalogPage(query:string,kind:string,filter:string,cursor:string){
@@ -56,16 +61,25 @@ export async function discoverModelCatalog(query:string,format:string,kind='chat
   const candidates=data.filter((model:any)=>/^[\w.-]+\/[\w.-]+$/.test(model.id)&&[...(model.tags??[]),model.config?.model_type].some(type=>speechArchitectures.has(type))).slice(0,10);
   models=(await Promise.all(candidates.map(async(model:any)=>{try{const detailResponse=await fetch('https://huggingface.co/api/models/'+model.id+'?blobs=true',{signal:AbortSignal.timeout(12000)});if(!detailResponse.ok)return null;const detail=await detailResponse.json();if(!/^[a-f0-9]{40}$/.test(detail.sha))return null;const configResponse=await fetch('https://huggingface.co/'+model.id+'/resolve/'+detail.sha+'/config.json',{signal:AbortSignal.timeout(12000)});if(!configResponse.ok)return null;const config=await configResponse.json();if(!speechArchitectures.has(config.model_type)||config.auto_map)return null;const weights=(detail.siblings??[]).filter((file:any)=>/^(?:model(?:-\d+-of-\d+)?)\.safetensors$/.test(file.rfilename));const bytes=weights.reduce((sum:number,file:any)=>sum+Number(file.size??file.lfs?.size??0),0);if(!weights.length||bytes<=0||bytes*2.5>hardware.availableRamGiB*1024**3*.7)return null;return {id:model.id,name:model.id.split('/')[1],publisher:model.id.split('/')[0],downloads:model.downloads??0,likes:model.likes??0,task:'speech',architecture:config.model_type,estimatedWeightGiB:bytes/1024**3,url:'https://huggingface.co/'+model.id};}catch{return null;}}))).filter(Boolean);
  }else models=data.map((model:any)=>{
-  const published=Number(model.gguf?.total??model.safetensors?.total);
-  const params=Number.isFinite(published)&&published>0?published/1e9:modelParameterBillions(model.id);
   const gguf=model.formats.includes('gguf'),mlx=model.formats.includes('mlx');
-  const weights=(model.siblings??[]).filter((file:any)=>gguf?/\.gguf$/i.test(file.rfilename)&&!/(?:projector|mmproj)|-\d+-of-\d+/i.test(file.rfilename):/\.safetensors$/i.test(file.rfilename));
-  const sizes=weights.map((file:any)=>Number(file.size??file.lfs?.size));
-  const complete=sizes.length>0&&sizes.every((size:number)=>Number.isFinite(size)&&size>0);
-  const bytes=complete?(gguf?Math.min(...sizes):sizes.reduce((total:number,value:number)=>total+value,0)):null;
+  const metadata=gguf?model.gguf:model.safetensors;
+  const published=positiveNumber(metadata?.total);
+  const params=published===null?modelParameterBillions(model.id):published/1e9;
+  const siblings=(model.siblings??[]).flatMap((file:any)=>typeof file.rfilename==='string'?[{
+   name:file.rfilename,size:positiveNumber(file.size??file.lfs?.size)??undefined,
+  }]:[]) as {name:string;size?:number}[];
+  const variants=gguf?modelGgufVariants(siblings).ggufFiles:[];
+  const sizes=variants.flatMap(variant=>variant.size===undefined?[]:[variant.size]);
+  const tensors=siblings.filter(file=>/^model(?:-\d+-of-\d+)?\.safetensors$/i.test(file.name));
+  const tensorBytes=tensors.length&&tensors.every(file=>file.size!==undefined)
+   ?tensors.reduce((sum,file)=>sum+file.size!,0):null;
+  const fileBytes=gguf?(sizes.length?Math.min(...sizes):null):tensorBytes;
+  const splitGguf=gguf&&siblings.some(file=>/-\d+-of-\d+\.gguf$/i.test(file.name));
+  const publishedBytes=splitGguf?null:positiveNumber(metadata?.totalFileSize);
+  const bytes=fileBytes??publishedBytes;
   const estimate=bytes!==null?bytes/1024**3:params===null?null:params*(gguf||mlx?0.65:2);
   return {id:model.id,name:model.id.split('/').slice(1).join('/'),publisher:model.id.split('/')[0],basePublisher:baseModelPublisher(model.tags),downloads:model.downloads??0,likes:model.likes??0,parameterBillions:params,formats:model.formats,
-   estimatedWeightGiB:estimate,compatibility:estimate===null?'unknown':'estimated-memory-fit',weightEstimateSource:bytes!==null?'publisher-files':params===null?'unknown':Number.isFinite(published)&&published>0?'publisher-metadata':'repository-name',url:'https://huggingface.co/'+model.id};
- }).filter((model:any)=>query||model.estimatedWeightGiB!==null&&model.estimatedWeightGiB<=hardware.weightBudgetGiB);
+   estimatedWeightGiB:estimate,compatibility:estimate===null?'unknown':estimate<=hardware.weightBudgetGiB?'estimated-memory-fit':'exceeds-budget',weightEstimateSource:fileBytes!==null?'publisher-files':publishedBytes!==null||published!==null?'publisher-metadata':params===null?'unknown':'repository-name',url:'https://huggingface.co/'+model.id};
+ }).filter((model:any)=>query||model.compatibility!=='exceeds-budget');
  const value={models,hardware,nextCursor,reason:models.length?null:kind==='voice'?'No supported speech models fit the currently available memory. Try Whisper or a smaller model.':'No matching model fits the current memory estimate. Try a smaller model.'};if(cache.size>=20)cache.delete(cache.keys().next().value!);cache.set(key,{value,expires:Date.now()+60000});return value;
 }
