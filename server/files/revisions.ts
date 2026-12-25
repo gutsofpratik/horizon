@@ -53,16 +53,37 @@ export class FileRevisions {
   await this.serial(id,async()=>{const path=await this.source(file),current=await readFile(path);if(digest(current)!==expectedHash)throw fault('FILE_CONFLICT','File changed. Review its newest revision before reverting.');const saved=await this.bytes(id,revision),temporary=path+'.'+randomUUID()+'.revert';try{await writeFile(temporary,saved.bytes,{flag:'wx'});if(digest(await readFile(path))!==expectedHash)throw fault('FILE_CONFLICT','File changed during the revert; nothing was replaced');await rename(temporary,path);}finally{await rm(temporary,{force:true});}});
   const updated=await this.record(file,'revert-to-'+revision);return publicFile(updated);
  }
- async attachArtifact(artifact:any,ctx:ToolContext){
+ async attachArtifact(artifact:any,ctx:ToolContext,previous?:{version:number;source:string;sourceFileId:string}){
   if(ctx.incognito||!artifact?.id||typeof artifact.source!=='string')return artifact;
   const extension=({html:'html',svg:'svg',markdown:'md',mermaid:'mmd',code:'txt',document:'txt'} as any)[artifact.type]??'txt';
-  const root=join(this.app.dataDirectory,'workspaces',projectKey(ctx));const path=await safePath(root,'artifacts/'+digest(artifact.id)+'.'+extension);await mkdir(dirname(path),{recursive:true});
-  const existing=this.app.store.list('files').find(file=>file.artifactId===artifact.id);
-  if(existing?.contentHash){const currentHash=digest(await readFile(path));if(currentHash!==existing.contentHash)throw fault('ARTIFACT_SOURCE_CONFLICT','The saved artifact source was edited externally. Refresh the artifact before publishing another revision.');}
-  const temporary=path+'.'+randomUUID()+'.tmp';try{await writeFile(temporary,artifact.source,{flag:'wx'});await rename(temporary,path);}finally{await rm(temporary,{force:true});}
+  const root=join(this.app.dataDirectory,'workspaces',projectKey(ctx));
+  const path=await safePath(root,'artifacts/'+digest(artifact.id)+'.'+extension);
+  const store=this.app.store;
+  const existing=previous?store.get('files',previous.sourceFileId):store.list('files').find(file=>file.artifactId===artifact.id);
+  const conflict=()=>fault('ARTIFACT_SOURCE_CONFLICT','The saved artifact source changed. Read the current artifact before publishing another revision.');
+  if(previous&&!existing)throw conflict();
+  const original=existing&&await this.source(existing);
+  await mkdir(dirname(path),{recursive:true});
+  const temporary=path+'.'+randomUUID()+'.tmp';
+  try{
+   await writeFile(temporary,artifact.source,{flag:'wx'});
+   if(original){
+    const current=digest(await readFile(original));
+    if(previous?current!==digest(previous.source)||store.get('artifacts',artifact.id)?.version!==previous.version:existing.contentHash&&current!==existing.contentHash){
+     throw conflict();
+    }
+   }
+   await rename(temporary,path);
+   store.put('artifacts',artifact);
+  }finally{await rm(temporary,{force:true});}
   const registered=await registerFile(this.app,path,projectKey(ctx),artifact.type==='html'?'text/html':artifact.type==='svg'?'image/svg+xml':'text/plain');
-  const file=this.app.store.get('files',registered.id)!;this.app.store.put('files',{...file,artifactId:artifact.id,artifactVersion:artifact.version});
-  const linked={...artifact,sourceFileId:file.id,sourceHash:digest(artifact.source)};this.app.store.put('artifacts',linked);return linked;
+  const file=store.get('files',registered.id)!;
+  const detached=existing&&existing.id!==file.id?store.get('files',existing.id):undefined;
+  if(detached)store.put('files',{...detached,artifactId:undefined,artifactVersion:undefined});
+  store.put('files',{...file,artifactId:artifact.id,artifactVersion:artifact.version});
+  const linked={...artifact,sourceFileId:file.id,sourceHash:digest(artifact.source)};
+  store.put('artifacts',linked);
+  return linked;
  }
  private async importArtifactSource(fileId:string,bytes:Buffer,hash:string){
   const file=this.app.store.get('files',fileId);if(!file?.artifactId||bytes.length>500000)return;
