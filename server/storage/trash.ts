@@ -31,6 +31,7 @@ export function registerConversationTrash(app:FastifyInstance,context:AppContext
   const chat=selected(request.params.id);
   if(!chat||chat.incognito)return reply.code(404).send({error:'Saved conversation not found'});
   if(chat.trashedAt)return {id:chat.id,trashedAt:chat.trashedAt};
+  context.ephemeral.get('messageQueue')?.discardConversation(chat.id);
   const agent=context.ephemeral.get('agent');
   if(chat.activeRunId&&agent?.getRun(chat.activeRunId)?.status==='running'){
    agent.cancel(chat.activeRunId);

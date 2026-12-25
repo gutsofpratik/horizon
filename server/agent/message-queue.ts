@@ -13,6 +13,24 @@ export class MessageQueue {
    }
   }
  }
+ discardConversation(conversationId:string){
+  const jobs=this.all().filter(job=>job.conversationId===conversationId);
+  this.app.store.transaction(()=>{
+   for(const job of jobs){
+    const id=job.input?.automationOccurrence;
+    if(id){
+     const occurrence=this.app.store.get('automation_occurrences',id);
+     if(occurrence&&occurrence.queueId===job.id){
+      const active=['queued','paused','running'].includes(job.status);
+      this.app.store.put('automation_occurrences',{...occurrence,runId:job.runId??occurrence.runId,
+       status:active?'cancelled':job.status,finishedAt:job.finishedAt??new Date().toISOString()});
+     }
+    }
+    if(!job.incognito)this.app.store.delete('message_queue',job.id);
+   }
+  });
+  for(const job of jobs)if(job.incognito)this.temporary.delete(job.id);
+ }
  private save(job:any){if(['completed','cancelled','failed','interrupted'].includes(job.status)){const old=this.all().filter(j=>j.conversationId===job.conversationId&&['completed','cancelled','failed','interrupted'].includes(j.status)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(49);for(const item of old){if(item.incognito)this.temporary.delete(item.id);else this.app.store.delete('message_queue',item.id);}}if(job.incognito)this.temporary.set(job.id,job);else this.app.store.put('message_queue',job);return job;}
  private all(){return [...this.app.store.list('message_queue'),...this.temporary.values()];}
  list(conversationId:string){return this.all().filter(job=>job.conversationId===conversationId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.sequence-b.sequence).map(({input,...job})=>({...job,content:input.content}));}

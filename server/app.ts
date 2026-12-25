@@ -137,6 +137,7 @@ export async function createApp(options:{dataDirectory:string;dbPath?:string;roo
    if(bucket==='conversations'){
     const agent=context.ephemeral.get('agent');
     const chat=agent?.conversation(id);
+    context.ephemeral.get('messageQueue')?.discardConversation(id);
     if(chat?.activeRunId)agent.cancel(chat.activeRunId);
     if(context.ephemeral.get(id)?.incognito)context.ephemeral.delete(id);
    }
