@@ -3,6 +3,7 @@ import type {AppContext} from '../app.ts';
 import type {ToolContext} from '../tools/registry.ts';
 
 const fault=(code:string,message:string)=>Object.assign(new Error(message),{code});
+const conflict=(message:string)=>Object.assign(fault('PLAN_APPROVAL_CONFLICT',message),{statusCode:409});
 export function readPlan(app:AppContext,id:string,incognito=false){return incognito?app.ephemeral.get('private-plan:'+id):app.store.get('plans',id);}
 export function savePlan(plan:any,ctx:Pick<ToolContext,'app'|'incognito'>){if(ctx.incognito){ctx.app.ephemeral.set('private-plan:'+plan.id,plan);return plan;}return ctx.app.store.put('plans',plan);}
 export function planGate(app:AppContext,conversationId:string){return app.ephemeral.get('private-plan-gate:'+conversationId)??app.store.get('plan_gates',conversationId);}
@@ -65,8 +66,8 @@ export async function proposePlan(args:{title:string;tasks:string[]},ctx:ToolCon
 /** Called only by UI routes. There is deliberately no model approval tool. */
 export function resolvePlanFromUser(app:AppContext,conversation:any,id:string,revision:number,approved:boolean,feedback?:string){
  const plan=readPlan(app,id,!!conversation.incognito),gate=planGate(app,conversation.id);
- if(!plan||plan.conversationId!==conversation.id||gate?.planId!==id||gate.revision!==revision||plan.revision!==revision||!(['awaiting_approval','changes_requested'].includes(gate.status)||gate.status==='approved'&&!gate.approvedRunId&&plan.approvedBy==='user'))throw fault('PLAN_APPROVAL_CONFLICT','This plan changed or is no longer awaiting approval. Refresh it before approving.');
- if(plan.messageId){const messages=new Map<string,any>((conversation.messages??[]).map((message:any)=>[message.id,message]));let cursor=conversation.headId;const seen=new Set<string>();while(cursor&&!seen.has(cursor)){seen.add(cursor);cursor=messages.get(cursor)?.parentId;}if(!seen.has(plan.messageId))throw fault('PLAN_APPROVAL_CONFLICT','This plan belongs to a different conversation branch. Return to its branch or request a new plan.');}
+ if(!plan||plan.conversationId!==conversation.id||gate?.planId!==id||gate.revision!==revision||plan.revision!==revision||!(['awaiting_approval','changes_requested'].includes(gate.status)||gate.status==='approved'&&!gate.approvedRunId&&plan.approvedBy==='user'))throw conflict('This plan changed or is no longer awaiting approval. Refresh it before approving.');
+ if(plan.messageId){const messages=new Map<string,any>((conversation.messages??[]).map((message:any)=>[message.id,message]));let cursor=conversation.headId;const seen=new Set<string>();while(cursor&&!seen.has(cursor)){seen.add(cursor);cursor=messages.get(cursor)?.parentId;}if(!seen.has(plan.messageId))throw conflict('This plan belongs to a different conversation branch. Return to its branch or request a new plan.');}
  const waiter=app.ephemeral.get('plan-waiter:'+id);
  if(waiter){waiter.finish(approved,feedback);return {plan:readPlan(app,id,!!conversation.incognito),resumed:true};}
  const updated=savePlanState(planDecision(plan,approved,feedback),{app,incognito:!!conversation.incognito});

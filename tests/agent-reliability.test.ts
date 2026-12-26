@@ -1,4 +1,5 @@
 import {appendFileSync} from 'node:fs';
+import Fastify from 'fastify';
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {evaluationPassed} from '../server/models/evaluation-score.ts';
@@ -21,6 +22,8 @@ import {contextCharacters,hasRunawayOutput} from '../server/agent/token-budget.t
 import {ModelBalancer} from '../server/models/balancer.ts';
 import {EngineEnvironment} from '../server/models/engines.ts';
 import {Agent} from '../server/agent/orchestrator.ts';
+import {registerAgentRoutes} from '../server/agent/routes.ts';
+import {modelToolDefinitions} from '../server/tools/model-interface.ts';
 import {sessionCommand} from '../server/agent/control.ts';
 import {registerSkillTools} from '../server/skills/tools.ts';
 import {shortlistSkills} from '../server/skills/conversation-bindings.ts';
@@ -493,3 +496,37 @@ test('identical database reads trigger recovery and changed query results reset 
  assert.equal(observe('14').action,'continue');
  assert.equal(observe('14').reason,'stalled_read');
 });
+
+test('the approval API reports stale plan revisions as conflicts without consuming them',async t=>{
+ const {app}=await projectFixture(t);
+ const sessionId='review-session',planId='pending-plan';
+ app.store.put('conversations',{id:sessionId,mode:'cowork',messages:[]});
+ app.store.put('plans',{id:planId,conversationId:sessionId,revision:2,status:'awaiting_approval'});
+ app.store.put('plan_gates',{id:sessionId,planId,revision:2,status:'awaiting_approval'});
+ const http=Fastify();
+ t.after(()=>http.close());
+ registerAgentRoutes(http,app,new ToolRegistry(app));
+ const route='/api/conversations/'+sessionId+'/plans/'+planId;
+ for(const [suffix,payload] of [['approve',{revision:1}],['changes',{revision:1,feedback:'Update the approved scope'}]] as const){
+  const response=await http.inject({method:'POST',url:route+'/'+suffix,payload});
+  assert.equal(response.statusCode,409);
+  assert.equal(response.json().code,'PLAN_APPROVAL_CONFLICT');
+ }
+ assert.equal(app.store.get('plan_gates',sessionId)?.status,'awaiting_approval');
+ assert.equal(app.store.list('runs').length,0);
+});
+
+test('a dashboard export preserves source and reports the saved path and artifact version',async()=>fixture(async(registry,ctx,root)=>{
+ registerArtifactTools(registry);
+ ctx.mode='cowork';
+ ctx.app.store.put('artifacts',{id:'saved-dashboard',title:'Service dashboard',type:'html',source:'<h1>Dispatch</h1>',version:1,conversationId:ctx.conversationId});
+ const tools=modelToolDefinitions(registry,ctx,'Export the current saved dashboard as a downloadable HTML file and write release.md.').map(tool=>tool.function.name);
+ assert.ok(tools.indexOf('artifact_export')>=0);
+ assert.ok(tools.indexOf('artifact_export')<tools.indexOf('files_write'));
+ const result=await registry.execute({id:'export-dashboard',name:'artifact_export',arguments:{artifact_id:'saved-dashboard'}},ctx);
+ assert.equal(result.status,'succeeded',result.error?.message);
+ assert.equal(result.data.path,'artifacts/saved-dashboard.html');
+ assert.equal(result.data.artifact_id,'saved-dashboard');
+ assert.equal(result.data.artifact_version,1);
+ assert.equal(await readFile(join(root,result.data.path),'utf8'),'<h1>Dispatch</h1>');
+}));

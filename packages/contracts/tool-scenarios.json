@@ -4101,7 +4101,7 @@
     },
     {
       "name": "artifact",
-      "schema_hash": "a7a0b4f502c014e839fa9c21484f5577aba04496e2ad591e9aa0216aec74f0fd",
+      "schema_hash": "2b59c55a05b681be738d78db5e7ad1ec7cb42396db403a95c1017c22144e7415",
       "disposition": "category",
       "evidence_kind": "code-contract",
       "fixtures": [
