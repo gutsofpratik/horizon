@@ -265,6 +265,15 @@ test('explicit compaction runs with automatic compaction disabled and keeps the 
  for(const message of before)assert.equal(saved.messages.find((m:any)=>m.id===message.id)?.content,message.content);
 });
 
+test('scheduled instructions require their files only when dispatched',()=>{
+ const task='Reconcile freight delays from input.csv. Save result.json with the total.';
+ const request='Schedule a one-time follow-up at 15:00 UTC. Save this exact instruction for later: '+task;
+ const user=(content:string)=>({role:'user',content});
+ assert.equal(deliverableIntent([user(request)]).required,false);
+ assert.equal(deliverableIntent([user(request),user(task)]).required,true);
+ assert.equal(deliverableIntent([user('Create a schedule and save now.md. Prompt: Save later.md')]).required,true);
+});
+
 test('scheduled readbacks and paused drafts do not require a published artifact',()=>{
  const required=(content:string)=>deliverableIntent([{role:'user',content}]).required;
  assert.equal(required('Read handoff.md and report the label. Do not create or modify files.'),false);
@@ -486,6 +495,18 @@ test('reconciliation filters invalid rows before honoring first valid keys acros
  assert.equal(legacy.data.totals,undefined);
  assert.ok(legacy.data.rows.some((row:any)=>row.warehouse==='North'&&row.value===90));
 }));
+
+test('a matching workflow phrase ranks above generic project audit terms',()=>{
+ const skills=[
+  {id:'audit',name:'project skill audit',description:'Check installed packages.'},
+  {id:'port',name:'port operations',description:'Reconcile freight delays using a shift CSV.'},
+  {id:'clinic',name:'clinic operations',description:'Audit clinic waiting times using a shift CSV.'},
+ ];
+ const [first]=shortlistSkills('Reconcile freight delays from input.csv. Apply the project rules and audit stamp.',skills);
+ assert.equal(first.id,'port');
+ assert.ok(first.matches>=4);
+ assert.equal(shortlistSkills('Audit clinic waiting times from input.csv.',skills)[0].id,'clinic');
+});
 
 test('generic dashboard wording excludes a narrow platform skill from automatic suggestions',()=>{
  const skill={id:'github:vendor/workflows:skills/sankhya-dashboard-html-jsp',name:'Sankhya dashboard HTML JSP customization',description:'Create an HTML dashboard with a compact table and company styling.'};

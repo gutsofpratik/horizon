@@ -44,12 +44,21 @@ export async function resolveConversationSkills(app:AppContext,conversation:any=
 }
 
 const skillMatchStopWords=new Set('also based before being create current each first from help into like make more need only other please report should step task than that their them then these they this those under update used using want what when where which will with work would your'.split(' '));
+function skillPhrase(text:string){
+ return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]).join(' ');
+}
 function skillTerms(text:string){
  return new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)??[]).filter(term=>!skillMatchStopWords.has(term)));
 }
 
 export function shortlistSkills(request:string,skills:Awaited<ReturnType<typeof resolveConversationSkills>>['skills']){
  const terms=skillTerms(request.slice(0,12000));
+ const words=skillPhrase(request.slice(0,12000)).split(' ');
+ const phrases=new Set<string>();
+ for(let i=0;i+2<words.length;i++){
+  const triple=words.slice(i,i+3).join(' ');
+  if(skillTerms(triple).size===3)phrases.add(triple);
+ }
  return skills.filter(skill=>!skill.preferred).map(skill=>{
   const nameTerms=skillTerms(skill.name);
   const descriptionTerms=skillTerms(skill.description??'');
@@ -57,6 +66,14 @@ export function shortlistSkills(request:string,skills:Awaited<ReturnType<typeof 
   for(const term of terms){
    if(nameTerms.has(term)){score+=3;matches++;titleMatches++;}
    else if(descriptionTerms.has(term)){score++;matches++;}
+  }
+  // Exact workflow phrases should outrank scattered generic words such as "audit" and "project".
+  if(matches>=3){
+   const description=skillPhrase(skill.description??'').split(' ');
+   if(description.some((_,i)=>phrases.has(description.slice(i,i+3).join(' ')))){
+    score+=6;
+    matches=Math.max(matches,4);
+   }
   }
   // A few generic matches in a long imported title can hide a platform requirement.
   if(skill.id.startsWith('github:')&&nameTerms.size>=4&&titleMatches*2<nameTerms.size)score=0;

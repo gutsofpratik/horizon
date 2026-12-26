@@ -19,15 +19,22 @@ export function claimsFileEdit(content:string,file:string){
  return content.split(/\r?\n|[.!?](?:\s+|$)/).some(clause=>clause.toLowerCase().includes(target)&&changed.test(clause)&&!/\b(?:not|never|would|will|can|proposed|suggested|if|need to)\b/i.test(clause));
 }
 
+// The nested instruction is evaluated separately when the scheduler dispatches it.
+function deferredPrompt(text:string){
+ const request=/^(?:please\s+)?(?:schedule|set up|create)\s+(?:a\s+)?(?:one[- ]time\s+|recurring\s+)?(?:follow[- ]?up|schedule|reminder|automation|task|job)\b/i;
+ const payload=/\b(?:instruction|prompt|message|task)(?:\s+for later)?\s*:/i.exec(text);
+ return request.test(text)&&!!payload&&!explicitFileTask(text.slice(0,payload.index));
+}
+
 /** Resolve an unfinished user deliverable across topic clarifications and approvals. */
 export function deliverableIntent(branch:any[]):{required:boolean;task:string;conditionalFile?:string}{
  let last=branch.length-1;while(last>=0&&branch[last].role!=='user')last--;if(last<0)return {required:false,task:''};
- const latest=String(branch[last].content??'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'');if(capabilityQuestion(latest))return {required:false,task:latest};if(waitForNextMessage(latest))return {required:false,task:latest};if(decline.test(latest)||!explicitFileTask(latest)&&(proseOnly.test(latest)||question.test(latest)))return {required:false,task:latest};
+ const latest=String(branch[last].content??'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'');if(deferredPrompt(latest)||capabilityQuestion(latest))return {required:false,task:latest};if(waitForNextMessage(latest))return {required:false,task:latest};if(decline.test(latest)||!explicitFileTask(latest)&&(proseOnly.test(latest)||question.test(latest)))return {required:false,task:latest};
  const readOnly=/\b(?:do not|don['’]t|never)\s+(?:create|modify|edit|write|change)(?:\s+(?:or|and)\s+(?:create|modify|edit|write|change))?\s+(?:any\s+)?files?\b/i;
  if(!explicitFileTask(latest)&&(readOnly.test(latest)||keepDraftOpen(latest)&&/\bdraft\b/i.test(latest)))return {required:false,task:latest};
  const conditional=conditionalEdit.exec(latest);
  if(conditional&&!/\b(?:do not|don't|never)\s*$/i.test(latest.slice(Math.max(0,conditional.index-24),conditional.index)))return {required:false,task:latest,conditionalFile:conditional[1]};
- const direct=(text:string)=>!decline.test(text)&&(explicitFileTask(text)||(sourceEdit(text)||create.test(text)&&output.test(text))&&!proseOnly.test(text)&&!question.test(text));
+ const direct=(text:string)=>!decline.test(text)&&!deferredPrompt(text)&&(explicitFileTask(text)||(sourceEdit(text)||create.test(text)&&output.test(text))&&!proseOnly.test(text)&&!question.test(text));
  if(direct(latest))return {required:true,task:latest};
  const resolved=continuationRequest(branch.slice(0,last+1),latest);
  if(resolved!==latest&&direct(resolved)){const changed=/\b(add|remove|rename|adjust|improve|revise|update|create|build|write|finish|make)\b/i.test(latest.replace(/\bcre+a+t+e+\b/ig,'create'));const lastUserOutput=branch.slice(0,last).map((m,i)=>published(m)?i:-1).filter(i=>i>=0).at(-1);if(changed||lastUserOutput===undefined)return {required:true,task:resolved};}
