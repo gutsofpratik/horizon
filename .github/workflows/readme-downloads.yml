@@ -1,0 +1,40 @@
+name: Refresh README downloads
+on:
+  # Releases published by GITHUB_TOKEN do not trigger release events.
+  workflow_run:
+    workflows: [Build and publish Horizon desktop]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: horizon-readme-downloads
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify latest release and refresh the download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          node scripts/release/readme-downloads.mjs "$RUNNER_TEMP/latest.json"
+          git diff --exit-code --quiet -- README.md && exit 0
+          git add -- README.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Refresh desktop downloads after release"
+          git push origin HEAD:main
