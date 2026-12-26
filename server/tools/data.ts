@@ -97,7 +97,54 @@ export function registerDataTools(registry:ToolRegistry){
  registry.register({name:'data_write_json',capability:'workspace-file',description:'Write a real JSON file in the workspace.',input:z.object({path,value:z.json()}).strict(),handler:(args,ctx)=>save(ctx,args.path,JSON.stringify(args.value,null,2)+'\n','application/json')});
  registry.register({name:'data_filter',capability:'workspace-file',description:'Select CSV or JSON records by a field comparison.',input:z.object({path,field:z.string().min(1).max(200),operator:z.enum(['eq','ne','contains','gt','gte','lt','lte']),value:cell}).strict(),handler:async(args,ctx)=>{const rows=await records(ctx,args.path);return shown(rows.filter(row=>{const value=row[args.field];if(value===undefined)return false;const left=String(value??''),right=String(args.value??'');switch(args.operator){case 'eq':return left===right;case 'ne':return left!==right;case 'contains':return left.toLowerCase().includes(right.toLowerCase());default:{const a=numeric(value),b=numeric(args.value);if(!Number.isFinite(a)||!Number.isFinite(b))return false;return args.operator==='gt'?a>b:args.operator==='gte'?a>=b:args.operator==='lt'?a<b:a<=b;}}}));}});
  registry.register({name:'data_sort',capability:'workspace-file',description:'Sort CSV or JSON records by one field.',input:z.object({path,field:z.string().min(1).max(200),direction:z.enum(['asc','desc']).default('asc'),numeric:z.boolean().default(false)}).strict(),handler:async(args,ctx)=>{const rows=await records(ctx,args.path);const sign=args.direction==='desc'?-1:1;rows.sort((a,b)=>sign*(args.numeric?(Number(a[args.field])||0)-(Number(b[args.field])||0):String(a[args.field]??'').localeCompare(String(b[args.field]??''))));return shown(rows);}});
- registry.register({name:'data_aggregate',capability:'workspace-file',description:'Count or aggregate numeric values by group in a CSV or JSON file.',input:z.object({path,group_by:z.string().min(1).max(200),field:z.string().min(1).max(200).optional(),operation:z.enum(['count','sum','avg','min','max'])}).strict(),handler:async(args,ctx)=>{if(args.operation!=='count'&&!args.field)throw new ToolError('FIELD_REQUIRED','A numeric field is required for this aggregation');const groups=new Map<string,{count:number,sum:number,min:number,max:number}>();for(const row of await records(ctx,args.path)){const key=String(row[args.group_by]??'');const group=groups.get(key)??{count:0,sum:0,min:Infinity,max:-Infinity};if(args.operation==='count')group.count++;else{const number=numeric(row[args.field!]);if(!Number.isFinite(number))continue;group.count++;group.sum+=number;group.min=Math.min(group.min,number);group.max=Math.max(group.max,number);}groups.set(key,group);}return shown([...groups].map(([key,g])=>({[args.group_by]:key,value:args.operation==='count'?g.count:args.operation==='sum'?g.sum:args.operation==='avg'?g.sum/g.count:args.operation==='min'?g.min:g.max,count:g.count})));}});
+ registry.register({
+  name:'data_aggregate',capability:'workspace-file',
+  description:'Count or aggregate CSV or JSON rows by group. For reconciliation, positive_only excludes nonpositive or invalid values in field, then distinct_by keeps the first remaining row for each key across all groups. When either option is supplied, get accepted, excluded and duplicate counts and the overall value alongside the group totals.',
+  input:z.object({path,group_by:z.string().min(1).max(200),field:z.string().min(1).max(200).optional(),operation:z.enum(['count','sum','avg','min','max']),positive_only:z.boolean().optional(),distinct_by:z.string().min(1).max(200).optional()}).strict(),
+  handler:async(args,ctx)=>{
+   if((args.operation!=='count'||args.positive_only)&&!args.field)throw new ToolError('FIELD_REQUIRED','A numeric field is required for this aggregation');
+   const rows=await records(ctx,args.path);
+   const reconciled=Boolean(args.positive_only||args.distinct_by);
+   if(reconciled&&rows.length){
+    const columns=new Set(rows.flatMap(Object.keys));
+    for(const field of [args.group_by,args.field,args.distinct_by])if(field&&!columns.has(field))throw new ToolError('FIELD_NOT_FOUND','The source has no column named '+field);
+   }
+   const groups=new Map<string,{count:number,sum:number,min:number,max:number}>();
+   const seen=new Set<string>();
+   const overall={count:0,sum:0,min:Infinity,max:-Infinity};
+   const value=(group:typeof overall)=>{
+    if(args.operation==='count')return group.count;
+    if(args.operation==='sum')return group.sum;
+    if(!group.count)return null;
+    if(args.operation==='avg')return group.sum/group.count;
+    return args.operation==='min'?group.min:group.max;
+   };
+   let excluded=0,duplicates=0;
+   for(const row of rows){
+    const number=args.field?numeric(row[args.field]):Number.NaN;
+    if(args.positive_only&&(!Number.isFinite(number)||number<=0)||args.operation!=='count'&&!Number.isFinite(number)){
+     excluded++;
+     continue;
+    }
+    if(args.distinct_by){
+     const id=row[args.distinct_by];
+     if(id==null||String(id).trim()===''){excluded++;continue;}
+     const key=String(id);
+     if(seen.has(key)){duplicates++;continue;}
+     seen.add(key);
+    }
+    const key=String(row[args.group_by]??'');
+    const group=groups.get(key)??{count:0,sum:0,min:Infinity,max:-Infinity};
+    for(const bucket of [group,overall]){
+     bucket.count++;
+     if(args.operation!=='count'){bucket.sum+=number;bucket.min=Math.min(bucket.min,number);bucket.max=Math.max(bucket.max,number);}
+    }
+    groups.set(key,group);
+   }
+   const result=shown([...groups].map(([key,group])=>({[args.group_by]:key,value:value(group),count:group.count})));
+   return reconciled?{...result,totals:{input_rows:rows.length,accepted_rows:overall.count,excluded_rows:excluded,duplicate_rows:duplicates,value:value(overall)}}:result;
+  },
+ });
  registry.register({name:'data_join',capability:'workspace-file',description:'Join two bounded CSV or JSON tables by an exact shared key.',input:z.object({left:path,right:path,key:z.string().min(1).max(200),kind:z.enum(['inner','left']).default('inner')}).strict(),handler:async(args,ctx)=>{
   const left=await records(ctx,args.left),right=await records(ctx,args.right);
   const columns=joinedColumns(left,right,args.key);

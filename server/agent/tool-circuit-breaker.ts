@@ -38,7 +38,10 @@ export class ToolCircuitBreaker {
    if(read){const signature=createHash('sha256').update(JSON.stringify(canonical(result.data??result.summary??null))).digest('hex');const previous=this.reads.get(key);this.reads.set(key,{signature,count:previous?.signature===signature?previous.count+1:1});}
    if(!discovery(call,result)){if(!read)this.reads.clear();if(!read||this.reads.get(key)?.count===1)this.successfulActions++;this.unproductive=[];this.protocolFailures=0;for(const [fingerprint,failure] of this.failures)if(failure.invalid&&fingerprint.startsWith(call.name+':'))this.failures.delete(fingerprint);}
   }else{
-   const previous=this.failures.get(key);this.failures.set(key,{count:(previous?.count??0)+1,message:(result.error?.message??result.summary??'Unknown tool failure').slice(0,700),invalid:previous?.invalid??validationCodes.has(result.error?.code??''),uncertain:previous?.uncertain||result.error?.code==='OUTCOME_UNKNOWN'||result.data?.execution_outcome==='unknown'});
+   const previous=this.failures.get(key);
+   const blocked=['REPEATED_TOOL_FAILURE','REPEATED_INVALID_ARGUMENTS','OUTCOME_UNKNOWN','TOOL_CIRCUIT_OPEN'].includes(result.error?.code??'');
+   const message=blocked&&previous?previous.message:(result.error?.message??result.summary??'Unknown tool failure').slice(0,700);
+   this.failures.set(key,{count:(previous?.count??0)+1,message,invalid:previous?.invalid??validationCodes.has(result.error?.code??''),uncertain:previous?.uncertain||result.error?.code==='OUTCOME_UNKNOWN'||result.data?.execution_outcome==='unknown'});
   }
   if(result.status!=='succeeded'||discovery(call,result))this.unproductive.push(key);
   this.unproductive=this.unproductive.slice(-36);

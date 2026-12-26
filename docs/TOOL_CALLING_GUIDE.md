@@ -1950,7 +1950,7 @@ Examples are templates, not executed operations. Replace every angle-bracket pla
 
 Callable function: `data_aggregate`.
 
-Count or aggregate numeric values by group in a CSV or JSON file.
+Count or aggregate numeric values by group in a CSV or JSON file. For reconciliation, filter for positive values before keeping the first row for each distinct key across all groups. Either option adds overall totals and row counts.
 
 Prerequisites: Normal workspace permissions and the configured runtime/connection for this action.
 
@@ -1983,6 +1983,9 @@ Required fields: path, group_by, operation.
 - `group_by` (string, required): Use the schema-defined value.
 - `field` (string, optional): Use the schema-defined value.
 - `operation` (string, required): Use the schema-defined value. Allowed: ["count","sum","avg","min","max"].
+
+- `positive_only` (boolean, optional) excludes nonpositive and invalid values in `field`.
+- `distinct_by` (string, optional) keeps the first eligible row for each key and excludes blank keys.
 
 ### Complete call examples
 

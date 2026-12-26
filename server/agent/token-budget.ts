@@ -21,3 +21,17 @@ export function parseContextOverflowError(message:string):{actual?:number;limit?
  if(/message too long|context[_ ]length[_ ]exceeded|exceeds(?: the)? context (?:window|limit|size)|prompt is too long/i.test(message))return {};
  return null;
 }
+
+/** Stop obvious generation loops without inspecting or interrupting tool arguments. */
+export function hasRunawayOutput(content:string){
+ const tail=content.slice(-3200);
+ if(/([\p{So}\p{Sk}])(?:[ \t]*\1){79,}[ \t]*$/u.test(tail.slice(-512)))return true;
+ const limit=Math.min(800,Math.floor(tail.length/4));
+ for(let period=48;period<=limit;period++){
+  const start=tail.length-period;
+  if(tail[start]!==tail[start-period]||tail[start]!==tail[start-2*period]||tail[start]!==tail[start-3*period])continue;
+  const block=tail.slice(start);
+  if(tail.slice(start-period,start)===block&&tail.slice(start-2*period,start-period)===block&&tail.slice(start-3*period,start-2*period)===block&&/\p{L}/u.test(block))return true;
+ }
+ return false;
+}

@@ -9,10 +9,19 @@ const question=/^\s*(?:explain|teach|how (?:do|can|to|does)|what (?:is|are|does)
 function sourceEdit(text:string){if(!/\b[\w./-]+\.(?:mjs|cjs|jsx?|tsx?|py|rs|go|java|cs)\b/i.test(text))return false;for(const match of text.matchAll(/\b(?:write|fix|repair|refactor|edit|update|revise|implement)\b/ig))if(!/\b(?:do not|don't|never)\s*$/i.test(text.slice(Math.max(0,match.index!-24),match.index)))return true;return false;}
 
 function published(message:any){if(message.role!=='tool')return false;try{const result=JSON.parse(message.content);return result.status==='succeeded'&&!!(result.artifacts?.length||result.files?.length||/^artifact_(create|update|patch|draft_finish)$/.test(message.tool_name??'')&&result.data?.artifact);}catch{return false;}}
+const conditionalEdit=/\b(?:update|edit|revise|fix|patch|overwrite)\s+(?:the\s+)?[`"']?([\w./-]+\.(?:md|txt|json|csv|html|svg|xlsx|docx|pptx|pdf|mjs|cjs|jsx?|tsx?|py|rs|go|java|cs))[`"']?\s+if\b/i;
+export function claimsFileEdit(content:string,file:string){
+ const changed=/\b(?:updated|edited|revised|corrected|fixed|patched|overwritten|saved)\b/i;
+ const target=file.toLowerCase();
+ return content.split(/\r?\n|[.!?](?:\s+|$)/).some(clause=>clause.toLowerCase().includes(target)&&changed.test(clause)&&!/\b(?:not|never|would|will|can|proposed|suggested|if|need to)\b/i.test(clause));
+}
+
 /** Resolve an unfinished user deliverable across topic clarifications and approvals. */
-export function deliverableIntent(branch:any[]):{required:boolean;task:string}{
+export function deliverableIntent(branch:any[]):{required:boolean;task:string;conditionalFile?:string}{
  let last=branch.length-1;while(last>=0&&branch[last].role!=='user')last--;if(last<0)return {required:false,task:''};
  const latest=String(branch[last].content??'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'');if(capabilityQuestion(latest))return {required:false,task:latest};if(waitForNextMessage(latest))return {required:false,task:latest};if(decline.test(latest)||!explicitFileTask(latest)&&(proseOnly.test(latest)||question.test(latest)))return {required:false,task:latest};
+ const conditional=conditionalEdit.exec(latest);
+ if(conditional&&!/\b(?:do not|don't|never)\s*$/i.test(latest.slice(Math.max(0,conditional.index-24),conditional.index)))return {required:false,task:latest,conditionalFile:conditional[1]};
  const direct=(text:string)=>!decline.test(text)&&(explicitFileTask(text)||(sourceEdit(text)||create.test(text)&&output.test(text))&&!proseOnly.test(text)&&!question.test(text));
  if(direct(latest))return {required:true,task:latest};
  const resolved=continuationRequest(branch.slice(0,last+1),latest);

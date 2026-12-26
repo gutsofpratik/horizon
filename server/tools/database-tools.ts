@@ -13,15 +13,20 @@ const query={...base,sql:z.string().min(1).max(30000),parameters:z.array(value).
 // Run SQLite out of process so expensive recursive queries cannot block the server.
 const worker=String.raw`
 const {DatabaseSync}=require('node:sqlite');
-const a=JSON.parse(require('node:fs').readFileSync(0,'utf8')),db=new DatabaseSync(a.path,{readOnly:!a.write,allowExtension:false});
+const a=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+let db;
 try {
+ db=new DatabaseSync(a.path,{readOnly:!a.write,allowExtension:false});
  db.exec('PRAGMA busy_timeout=1500; PRAGMA trusted_schema=OFF;');
  if(!a.write)db.exec('PRAGMA query_only=ON');
  const s=db.prepare(a.sql);s.setReadBigInts(true);
  const clean=v=>typeof v==='bigint'?v.toString():v instanceof Uint8Array?{blob_bytes:v.length}:typeof v==='string'?v.slice(0,4000):v;
  if(a.write){db.exec('BEGIN IMMEDIATE');try{const result=s.run(...a.parameters);db.exec('COMMIT');console.log(JSON.stringify(result,(_,v)=>clean(v)));}catch(e){db.exec('ROLLBACK');throw e;}}
  else {const rows=[];let truncated=false,size=0;for(const r of s.iterate(...a.parameters)){const row=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,clean(v)]));size+=JSON.stringify(row).length;if(rows.length>=a.limit||size>200000){truncated=true;break;}rows.push(row);}console.log(JSON.stringify({rows,truncated}));}
-} finally {db.close();}`;
+} catch(error) {
+ console.error(error.message);
+ process.exitCode=1;
+} finally {db?.close();}`;
 
 export function validateWorkspaceSql(sql:string,write=false){
  // Tokenize comments and literals before checking SQL; never treat a semicolon in a literal as a statement boundary.

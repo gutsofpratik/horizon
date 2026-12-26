@@ -43,6 +43,28 @@ export async function resolveConversationSkills(app:AppContext,conversation:any=
  return {runtimeRequirements,skills:statuses.filter(skill=>skill.effective).sort((a,b)=>Number(b.preferred)-Number(a.preferred)),statuses:statuses.map(skill=>({...skill,loaded:loadedSkillIds.includes(skill.id)})),bindings,assistant:selected,assistants,workflowPresetId:workflow?.id??null,loadedSkillIds,activeRunId:active?.runId??null};
 }
 
+const skillMatchStopWords=new Set('also based before being create current each first from help into like make more need only other please report should step task than that their them then these they this those under update used using want what when where which will with work would your'.split(' '));
+function skillTerms(text:string){
+ return new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)??[]).filter(term=>!skillMatchStopWords.has(term)));
+}
+
+export function shortlistSkills(request:string,skills:Awaited<ReturnType<typeof resolveConversationSkills>>['skills']){
+ const terms=skillTerms(request.slice(0,12000));
+ return skills.filter(skill=>!skill.preferred).map(skill=>{
+  const nameTerms=skillTerms(skill.name);
+  const descriptionTerms=skillTerms(skill.description??'');
+  let score=0,matches=0,titleMatches=0;
+  for(const term of terms){
+   if(nameTerms.has(term)){score+=3;matches++;titleMatches++;}
+   else if(descriptionTerms.has(term)){score++;matches++;}
+  }
+  // A few generic matches in a long imported title can hide a platform requirement.
+  if(skill.id.startsWith('github:')&&nameTerms.size>=4&&titleMatches*2<nameTerms.size)score=0;
+  return {skill,score,matches};
+ }).filter(item=>item.score>=2).sort((a,b)=>b.score-a.score||a.skill.id.localeCompare(b.skill.id)).slice(0,3)
+ .map(({skill,matches})=>({id:skill.id,name:skill.name.slice(0,100),description:(skill.description??'').slice(0,240),matches}));
+}
+
 export async function validateConversationSkillConfiguration(app:AppContext,conversation:any){
  const catalog=await loadCatalog(app),ids=new Set(catalog.flatMap(skill=>[skill.id,skill.qualifiedId,...(skill.aliases??[])]));
  const previous=typeof conversation.id==='string'?(app.store.get('conversations',conversation.id)??app.ephemeral.get(conversation.id)??{}):{};const previousBindings=conversationSkillBindings(previous);
