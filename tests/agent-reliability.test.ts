@@ -1,5 +1,6 @@
 import {appendFileSync} from 'node:fs';
 import Fastify from 'fastify';
+import JSZip from 'jszip';
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {evaluationPassed} from '../server/models/evaluation-score.ts';
@@ -12,6 +13,7 @@ import {join} from 'node:path';
 import {Store} from '../server/storage/database.ts';
 import {ToolRegistry} from '../server/tools/registry.ts';
 import {registerFileTools,workspaceRoot,digest} from '../server/tools/files.ts';
+import {registerExtendedFileTools} from '../server/tools/files-extended.ts';
 import {registerCodeAdvancedTools} from '../server/tools/code-advanced.ts';
 import {makeTaskScope,scopeAllows} from '../server/tools/task-routing.ts';
 import {CodingCompletion} from '../server/agent/coding-completion.ts';
@@ -529,4 +531,19 @@ test('a dashboard export preserves source and reports the saved path and artifac
  assert.equal(result.data.artifact_id,'saved-dashboard');
  assert.equal(result.data.artifact_version,1);
  assert.equal(await readFile(join(root,result.data.path),'utf8'),'<h1>Dispatch</h1>');
+}));
+
+test('archive creation counts unique members when folder and file selections overlap',async()=>fixture(async(registry,ctx,root)=>{
+ registerExtendedFileTools(registry);
+ ctx.mode='cowork';
+ await mkdir(join(root,'release'));
+ await writeFile(join(root,'release','brief.md'),'Release brief');
+ await writeFile(join(root,'release','manifest.json'),'{"verified":true}');
+ const result=await registry.execute({id:'package-overlap',name:'archive_create',arguments:{paths:['release','release/brief.md','release'],output_path:'release.zip'}},ctx);
+ assert.equal(result.status,'succeeded',result.error?.message);
+ const zip=await JSZip.loadAsync(await readFile(join(root,'release.zip')));
+ const members=Object.values(zip.files).filter(entry=>!entry.dir).map(entry=>entry.name).sort();
+ assert.deepEqual(members,['release/brief.md','release/manifest.json']);
+ assert.equal(result.data.entries,members.length);
+ assert.equal(await zip.file('release/brief.md')!.async('string'),'Release brief');
 }));
