@@ -476,3 +476,20 @@ test('generic dashboard wording excludes a narrow platform skill from automatic 
  assert.deepEqual(shortlistSkills('Build a compact HTML dashboard with a table.',[skill]),[]);
  assert.equal(shortlistSkills('Build an HTML JSP dashboard for Sankhya with a compact table.',[skill])[0]?.id,skill.id);
 });
+
+test('identical database reads trigger recovery and changed query results reset the count',()=>{
+ const circuit=new ToolCircuitBreaker();
+ const call={name:'sql_query',arguments:{path:'events.sqlite',sql:'SELECT COUNT(*) AS events FROM events'}};
+ const observe=(events:string)=>{
+  circuit.observe(call,{status:'succeeded',data:{rows:[{events}],truncated:false} as any});
+  return circuit.finishRound();
+ };
+ assert.equal(observe('13').action,'continue');
+ assert.equal(observe('13').action,'continue');
+ const stalled=observe('13');
+ assert.equal(stalled.reason,'stalled_read');
+ assert.equal(stalled.action,'correct');
+ assert.equal(observe('14').action,'continue');
+ assert.equal(observe('14').action,'continue');
+ assert.equal(observe('14').reason,'stalled_read');
+});

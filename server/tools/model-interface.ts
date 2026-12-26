@@ -11,7 +11,7 @@ import {canAccessArtifact,requestedArtifactRevision} from '../artifacts/access.t
 import {explicitFileTask} from './request-intent.ts';
 import {normalizeTaskText} from './intent-text.ts';
 
-export const DIRECT_TOOL_POLICY=`Direct calls: invoke offered tools directly by named fields (no toolkit/arguments wrappers). Revisions: artifact_read then artifact_save with current expected_version (<=6k full source; >6k find/replace + expected_hash). Files: files_write creates missing paths omitting expected_hash; read hash before modifying existing files. Office/GenOffice: inspect first if editing, create/edit/inspect final XLSX/PDF/DOCX/PPTX. Confirm completion only from returned outputs.`;
+export const DIRECT_TOOL_POLICY=`Direct calls: invoke offered tools directly by named fields (no toolkit/arguments wrappers). Revisions: artifact_read then artifact_save with current expected_version (<=6k full source; >6k find/replace + expected_hash). Files: files_write creates missing paths omitting expected_hash; read hash before modifying existing files. Use files_copy to make an exact copy when requested and available. Preserve unchanged inputs in place unless the user requests a backup. Office/GenOffice: inspect first if editing, create/edit/inspect final XLSX/PDF/DOCX/PPTX. Confirm completion only from returned outputs.`;
 
 const profiles:Record<string,string[]>={
  artifact:['artifact_save','artifact_read','artifact_list'],

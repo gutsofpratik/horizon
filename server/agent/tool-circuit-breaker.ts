@@ -34,7 +34,7 @@ export class ToolCircuitBreaker {
   this.round.push({call,result});const key=callFingerprint(call);
   if(result.status==='succeeded'){
    this.failures.delete(key);
-   const name=result.data?.called_tool??call.name;const read=/^(?:artifact_read|files_read|file_read|files_list|directory_list|spreadsheet_inspect|slides_inspect|pdf_inspect|document_inspect)$/.test(name);
+   const name=result.data?.called_tool??call.name;const read=/^(?:artifact_read|files_read|file_read|files_list|directory_list|spreadsheet_inspect|slides_inspect|pdf_inspect|document_inspect|sql_query|schema_inspect|table_list|data_(?:read_csv|read_json|aggregate|filter|join|sort|calculate))$/.test(name);
    if(read){const signature=createHash('sha256').update(JSON.stringify(canonical(result.data??result.summary??null))).digest('hex');const previous=this.reads.get(key);this.reads.set(key,{signature,count:previous?.signature===signature?previous.count+1:1});}
    if(!discovery(call,result)){if(!read)this.reads.clear();if(!read||this.reads.get(key)?.count===1)this.successfulActions++;this.unproductive=[];this.protocolFailures=0;for(const [fingerprint,failure] of this.failures)if(failure.invalid&&fingerprint.startsWith(call.name+':'))this.failures.delete(fingerprint);}
   }else{

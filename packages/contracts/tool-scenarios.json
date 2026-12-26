@@ -342,12 +342,11 @@
     },
     {
       "name": "data_aggregate",
-      "schema_hash": "bf408617d2f9e269f073e80885c01c6a488e925f53448030797e8a7e9bbcf32a",
-      "disposition": "unverified",
-      "evidence_kind": "local-service",
+      "schema_hash": "d56d75ff965fb372103f709b7cbb4119e6bf673fdc11a194963ffe8d750265ed",
+      "disposition": "code-case",
+      "evidence_kind": "controlled-transport",
       "fixtures": [
-        "data-tools.test.ts",
-        "issue4-local-workflows.test.ts"
+        "agent-reliability.test.ts"
       ]
     },
     {
@@ -3946,7 +3945,7 @@
     },
     {
       "name": "data",
-      "schema_hash": "eb94fa72421a4b4dd0f354c920dda9ef696821cae08f5616cc3a5a0ea1b39b93",
+      "schema_hash": "d87d5ff7335e5543279be919978149f615257ab5e0ba2658813b5c282f5a4813",
       "disposition": "category",
       "evidence_kind": "code-contract",
       "fixtures": [
