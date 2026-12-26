@@ -1,3 +1,4 @@
+import {deliverableIntent} from '../server/agent/deliverable-intent.ts';
 import {appendFileSync} from 'node:fs';
 import Fastify from 'fastify';
 import JSZip from 'jszip';
@@ -262,6 +263,16 @@ test('explicit compaction runs with automatic compaction disabled and keeps the 
  assert.equal(saved.compaction?.revision,1);
  assert.equal(saved.projectId,'ledger');
  for(const message of before)assert.equal(saved.messages.find((m:any)=>m.id===message.id)?.content,message.content);
+});
+
+test('scheduled readbacks and paused drafts do not require a published artifact',()=>{
+ const required=(content:string)=>deliverableIntent([{role:'user',content}]).required;
+ assert.equal(required('Read handoff.md and report the label. Do not create or modify files.'),false);
+ assert.equal(required('Make a Markdown artifact draft. Do not publish it.'),false);
+ assert.equal(required('Create an artifact draft. Draft only.'),false);
+ assert.equal(required('Create a report. Do not modify existing files.'),true);
+ assert.equal(required('Read handoff.md and create a report.'),true);
+ assert.equal(required('Resume the draft and update the document.'),true);
 });
 
 test('plain work requests surface relevant installed skills without requiring explicit mentions',async t=>{

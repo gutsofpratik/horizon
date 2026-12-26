@@ -34,7 +34,7 @@ import {capabilityContext,capabilityFacts,falsePrivacyClaim,unverifiedToolDenial
 import {lastBrowserObservation,printedToolCall} from './browser-state.ts';
 import {requestedMentions} from './mentions.ts';
 import {nativeAvailable} from '../runtime/native.ts';
-import {claimsFileEdit,deliverableIntent} from './deliverable-intent.ts';
+import {claimsFileEdit,deliverableIntent,keepDraftOpen} from './deliverable-intent.ts';
 import {ResearchCoordinator,type ResearchDeps} from '../research/coordinator.ts';
 import {readResearch,recoverResearch} from '../research/state.ts';
 import {searchWeb} from '../search/provider.ts';import {fetchPage} from '../search/fetch.ts';
@@ -472,7 +472,7 @@ export class Agent {
       if(capabilityCorrections++===0){messages.push({role:'assistant',content:current.content},{role:'system',content:'Capability correction: Your last response incorrectly described screen access as a privacy limitation. '+capabilityContext(ctx)+'\n'+planApprovalContext(ctx,settings)+'\n'+DIRECT_TOOL_POLICY+' Answer the user again using these facts. Do not repeat incorrect claims from earlier assistant turns. If useful call runtime_capabilities, then state the actual available tools and actual vision-loader limitation.'});continue;}
       current.content='Horizon capability status (application correction): '+(ctx.vision===true?'This model supports screenshot interpretation; use the enabled computer tools and current desktop status.':ctx.visionUnavailableReason??'The current model/runtime does not support screenshot interpretation.')+' This is not a blanket privacy restriction. Browser DOM scrolling, clicking, typing and page text inspection are separate tools and do not require screenshot vision. No webcam tool is installed.';current.reasoning='';this.emit(run,'message.completed',{message:current});
      }
-     const stopRequested=/^\s*(stop|pause|cancel)[.!]?\s*$/i.test(request)||/\b(stop now|pause now|draft only|do not finish|don't finish|stop after)\b/i.test(request);
+     const stopRequested=/^\s*(stop|pause|cancel)[.!]?\s*$/i.test(request)||/\b(stop now|pause now|stop after)\b/i.test(request)||keepDraftOpen(request);
      if(drafts.length&&!stopRequested){
       if(draftCompletionChecks++>=2)throw new Error('The model stopped before publishing its artifact. The unfinished draft is saved; resume it to continue.');
       messages.push({role:'assistant',content:current.content},{role:'system',content:'Execution feedback: This task is unfinished. These actual drafts are owned by this run: '+JSON.stringify(drafts.map(draft=>({draft_id:draft.id,title:draft.title,characters:draft.source.length})))+'. Use artifact_draft_write with complete real source for empty/incomplete drafts, then artifact_draft_finish after the successful write result. Do not stop at a promise to create the artifact; do not create another draft. Finish the existing draft before a final response.'});continue;
