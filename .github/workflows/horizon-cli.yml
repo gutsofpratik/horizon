@@ -1,0 +1,94 @@
+name: Publish Horizon CLI
+on:
+  push:
+    tags: ['cli-v*']
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: win32-x64, suffix: '.exe' }
+          - { runner: ubuntu-24.04, target: linux-x64, suffix: '' }
+          - { runner: macos-latest, target: darwin-arm64, suffix: '' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            cli
+            harness
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: harness
+      - name: Build and test against the native engine
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "cli-v$(node -p "require('./cli/package.json').version")"
+          test "$(node -p "process.platform+'-'+process.arch")" = "${{ matrix.target }}"
+          cargo build --locked --release --manifest-path harness/Cargo.toml
+          mkdir -p cli/native/${{ matrix.target }}
+          cp harness/target/release/horizon-harness${{ matrix.suffix }} cli/native/${{ matrix.target }}/
+          npm --prefix cli test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: cli/native/${{ matrix.target }}/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: cli
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: cli/native
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@gutsofpratik'
+      - name: Pack and smoke test the public archive
+        run: |
+          cp ../LICENSE .
+          chmod +x native/*/horizon-harness*
+          npm pack --ignore-scripts
+          mv gutsofpratik-horizon-cli-*.tgz horizon-cli.tgz
+          sha256sum horizon-cli.tgz > SHA256SUMS
+          npm install --global --ignore-scripts ./horizon-cli.tgz
+          horizon --version
+          horizon --help
+          npm test
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          npm publish ./horizon-cli.tgz --ignore-scripts --access public --registry https://npm.pkg.github.com
+          npm view "@gutsofpratik/horizon-cli@$version" version --registry https://npm.pkg.github.com
+      - name: Attach the same archive for installation without registry credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" horizon-cli.tgz SHA256SUMS --verify-tag --latest=false \
+            --title "Horizon CLI ${GITHUB_REF_NAME#cli-}" \
+            --notes "Run Horizon Code in your terminal on Windows x64, Linux x64 and Apple silicon. Requires Node.js 22+ and a local model. [Installation and setup](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/cli/README.md)."

@@ -1,0 +1,16 @@
+{
+  "name": "@gutsofpratik/horizon-cli",
+  "version": "0.1.0",
+  "description": "Run Horizon Code in your terminal with a local model.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gutsofpratik/horizon.git",
+    "directory": "cli"
+  },
+  "type": "module",
+  "bin": { "horizon": "src/horizon.mjs" },
+  "files": ["src", "native", "LICENSE", "README.md"],
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}
