@@ -1,15 +1,15 @@
 # Horizon CLI
 
-Run Horizon Code in your terminal. The package includes the native Horizon harness for Windows x64, Linux x64 (Ubuntu 24.04 baseline) and macOS on Apple silicon. You need Node.js 22 or newer and a local model with tool calling. The desktop app is optional.
+Run Horizon Code in your terminal with Node.js 22 or newer and a local model with tool calling. The npm package bundles the engine for Windows x64 and Linux x64 (Ubuntu 24.04 baseline). On Apple silicon, install [Horizon](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.2) in `/Applications` or point `HORIZON_HARNESS` to a standalone build.
 
 ## Install
 
 ```sh
-npm install -g https://github.com/gutsofpratik/horizon/releases/download/cli-v0.1.0/horizon-cli.tgz
+npm install -g @mindofpratik/horizon-cli
 horizon --help
 ```
 
-If you already use GitHub Packages with read access, you can also install with `npm install -g @gutsofpratik/horizon-cli --registry=https://npm.pkg.github.com`.
+The GitHub Packages mirror uses the repository owner's scope. With GitHub Packages read access, use `npm install -g @gutsofpratik/horizon-cli --registry=https://npm.pkg.github.com`.
 
 ## Choose a model
 

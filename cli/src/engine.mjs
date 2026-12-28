@@ -9,8 +9,13 @@ const target = process.platform + '-' + process.arch;
 const bundled = join(import.meta.dirname, '..', 'native', target, name);
 
 export function startEngine(args, onEvent) {
-  const executable = process.env.HORIZON_HARNESS || bundled;
+  const macDesktop = '/Applications/Horizon.app/Contents/Resources/backend/engine/horizon-harness';
+  const executable = process.env.HORIZON_HARNESS ||
+    (target === 'darwin-arm64' && !existsSync(bundled) ? macDesktop : bundled);
   if (!existsSync(executable)) {
+    if (executable === macDesktop) {
+      throw new Error('Install Horizon in /Applications or set HORIZON_HARNESS to your horizon-harness binary.');
+    }
     throw new Error('No Horizon engine for ' + target + '. Set HORIZON_HARNESS to your compiled horizon-harness binary.');
   }
   const child = spawn(executable, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });

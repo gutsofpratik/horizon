@@ -71,6 +71,7 @@ jobs:
         run: |
           cp ../LICENSE .
           chmod +x native/*/horizon-harness*
+          npm pkg set 'name=@gutsofpratik/horizon-cli'
           npm pack --ignore-scripts
           mv gutsofpratik-horizon-cli-*.tgz horizon-cli.tgz
           sha256sum horizon-cli.tgz > SHA256SUMS

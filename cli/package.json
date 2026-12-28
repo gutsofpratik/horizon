@@ -1,5 +1,5 @@
 {
-  "name": "@gutsofpratik/horizon-cli",
+  "name": "@mindofpratik/horizon-cli",
   "version": "0.1.0",
   "description": "Run Horizon Code in your terminal with a local model.",
   "license": "MIT",
