@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Local AI for chat, coding, and documents.</strong><br>Download a model and start using it right inside Horizon.
+  <strong>Chat, write, and build with local AI.</strong><br>Download a model in Horizon, work with your files, and pick up your projects where you left off.
 </p>
 
 <p align="center">
@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="#install-horizon">Downloads</a> ·
+  <a href="#installer-checks">Installer tests</a> ·
   <a href="#what-you-can-do">Features</a> ·
   <a href="#harness-benchmark">Benchmark</a> ·
   <a href="docs/TOOL_CATALOG.md">Tool catalog</a> ·
@@ -56,6 +57,64 @@ Walkthrough and screenshots captured in Horizon with demo data. [Watch the MP4](
 | [![Horizon Automations listing sample tasks and their schedules](docs/images/v2/automations.png)](docs/images/v2/automations.png) | [![Horizon Teams showing a planner, a reviewer, and their tasks](docs/images/v2/teams.png)](docs/images/v2/teams.png) |
 | Schedule weekly summaries, checklists, or follow-ups. Preview when they’ll run and look back at what happened. | Give several AI assistants different jobs, such as planning, writing, and reviewing. Follow their progress together. |
 
+## What’s new in v2.0.2
+
+- **Schedule a report for later.** Horizon checks for the output file when the scheduled task runs.
+- **Resume unfinished drafts.** Reopen a saved draft, keep the previous text, and add the missing details before publishing.
+- **Find the right plugin.** Horizon gives more weight to skill descriptions that match your request word for word.
+- **Package your work.** ZIP exports count each file once when you select both a folder and files inside it.
+
+## Install Horizon
+
+Download [Horizon v2.0.2](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.2) for Windows, macOS, or Linux.
+
+| Platform | Downloads | Installation |
+| --- | --- | --- |
+| Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
+| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
+| Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.zip) | Use the commands below for DEB or AppImage. For the ZIP, extract the entire folder and run `Start-Horizon.sh`. |
+
+Check downloads against the [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
+
+The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper may require approval on first launch. If macOS blocks a verified download, follow [Apple’s guide to safely opening Mac apps](https://support.apple.com/en-us/102445).
+
+### Linux quick start
+
+Open a terminal in the download folder. On Ubuntu, install the DEB and open **Horizon** from the applications menu.
+
+```sh
+sudo apt install ./Horizon-*-linux-x64.deb
+```
+
+To run the AppImage directly, use the following commands in a folder containing one Horizon AppImage.
+
+```sh
+chmod +x ./Horizon-*-linux-x64.AppImage
+./Horizon-*-linux-x64.AppImage
+```
+
+### Installer checks
+
+[View GitHub Actions results](https://github.com/gutsofpratik/horizon/actions/workflows/test-installers.yml) · [v2.0.2 test run](https://github.com/gutsofpratik/horizon/actions/runs/52253338180)
+
+For each new desktop release, GitHub Actions downloads the published installers and checks each file against the release checksums. Each runner opens Horizon, checks that its desktop service reports the expected version and ready storage, and loads the packaged interface script.
+
+| Download | Test environment | Launch check | v2.0.2 |
+| --- | --- | --- | --- |
+| Windows Setup | Windows x64 | Run setup silently and check for a responsive installed window. | [Passed](https://github.com/gutsofpratik/horizon/actions/runs/52253338180/job/161589538760) |
+| macOS DMG | macOS 27 on Apple silicon | Mount the image, copy the app, verify its signature, and check for an on-screen window. | [Passed](https://github.com/gutsofpratik/horizon/actions/runs/52253338180/job/161589538671) |
+| Linux DEB | Ubuntu 24.04 x64 | Install the package and find the Horizon window on a virtual display. | [Passed](https://github.com/gutsofpratik/horizon/actions/runs/52253338180/job/161589538721) |
+| Linux AppImage | Ubuntu 24.04 x64 | Launch the executable directly on a virtual display and find the Horizon window. | [Passed](https://github.com/gutsofpratik/horizon/actions/runs/52253338180/job/161589538373) |
+
+These checks cover startup. Model downloads, GPU inference, and the portable ZIPs need separate testing.
+
+### First run
+
+1. Create a local profile in the desktop app. Each profile has separate conversations and settings.
+2. Import or download a model from the model library, or add a provider. Settings → Runtime shows the status of desktop dependencies.
+3. Use **Chat** for conversations, **Work** for research and files, or **Code** for repository work. To use the Rust coding harness, attach one local repository to a project and start an eligible Code conversation with a compatible local model.
+4. Add optional [skills](https://github.com/gutsofpratik/Horizon-Skills) or connect services through Settings as needed.
+
 ## Harness benchmark
 
 Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same local Qwen4-35B-A3B model. The six metrics are weighted equally. OpenCode is the uplift baseline. Reliability uses the 12 tasks with a matched second attempt.
@@ -74,30 +133,13 @@ Horizon, Claude Code, and OpenCode each ran 30 Python repair tasks on the same l
 
 [Scoring rules and trial data](docs/benchmarks/strata-harness-scorecard-2.0.1.md) · [Multi-file benchmark and large-workspace stress test](docs/benchmarks/strata-harness-complex-2.0.1.md)
 
-## What’s new in v2.0.1
+### Try a project
 
-The Code harness supplies relevant source early, reuses file hashes already observed during the turn, and returns shorter tool results to the model. That cuts back-and-forth reads and prompt overhead. Edits still check whether files have changed on disk. [Release notes](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.1)
+Start a **Work** project and attach a CSV. Ask Horizon to produce a report you can check against the source.
 
-## Install Horizon
+> Group these orders by customer, count each order ID once, and exclude canceled orders. Show the totals in a table and save a Markdown summary. Ask me before choosing between conflicting rows.
 
-Download [Horizon v2.0.2](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.2) for Windows, macOS, or Linux.
-
-| Platform | Downloads | Installation |
-| --- | --- | --- |
-| Windows x64 | [Setup](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-windows-x64-setup.exe) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-windows-x64-portable.zip) | Run setup or extract the entire ZIP and open `Horizon.exe`. Requires WebView2. |
-| macOS 14+ on Apple Silicon | [DMG](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-macos-arm64.dmg) · [App ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-darwin-arm64.zip) | Open the DMG, drag Horizon to Applications, then open it. |
-| Linux x64, Ubuntu 24.04 baseline | [DEB](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.deb) · [AppImage](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.AppImage) · [Portable ZIP](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/Horizon-2.0.2-linux-x64.zip) | Install the DEB with `sudo apt install ./Horizon-2.0.1-linux-x64.deb`, make the AppImage executable, or extract the ZIP and run `Start-Horizon.sh`. |
-
-Check downloads against the [SHA-256 checksums](https://github.com/gutsofpratik/horizon/releases/download/v2.0.2/SHA256SUMS.txt). Install model weights and GPU drivers for your machine separately.
-
-The Windows package is unsigned. The Mac package is ad hoc signed, so Gatekeeper may require approval on first launch. If macOS blocks a verified download, follow [Apple’s guide to safely opening Mac apps](https://support.apple.com/en-us/102445).
-
-### First run
-
-1. Create a local profile in the desktop app. Each profile has separate conversations and settings.
-2. Import or download a model from the model library, or add a provider. Settings → Runtime shows the status of desktop dependencies.
-3. Use **Chat** for conversations, **Work** for research and files, or **Code** for repository work. To use the Rust coding harness, attach one local repository to a project and start an eligible Code conversation with a compatible local model.
-4. Add optional [skills](https://github.com/gutsofpratik/Horizon-Skills) or connect services through Settings as needed.
+Open the saved summary, compare one customer’s total with the CSV, and ask Horizon to turn the table into a chart. Keep the conversation in the project so its instructions and files are available next time.
 
 ## Tools and runtimes
 

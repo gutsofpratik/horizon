@@ -6,6 +6,10 @@ on:
         description: Published Horizon tag
         required: true
         default: v2.0.2
+      macos_only:
+        description: Test just the Apple Silicon DMG on macOS 15
+        type: boolean
+        default: false
   workflow_run:
     workflows: [Build and publish Horizon desktop]
     types: [completed]
@@ -19,15 +23,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            suffix: windows-x64-setup.exe
-          - os: ubuntu-24.04
-            suffix: linux-x64.deb
-          - os: ubuntu-24.04
-            suffix: linux-x64.AppImage
-          - os: xcode-27
-            suffix: macos-arm64.dmg
+        include: >-
+          ${{ fromJSON(inputs.macos_only &&
+            '[{"os":"macos-15","suffix":"macos-arm64.dmg"}]' ||
+            '[{"os":"windows-latest","suffix":"windows-x64-setup.exe"},
+              {"os":"ubuntu-24.04","suffix":"linux-x64.deb"},
+              {"os":"ubuntu-24.04","suffix":"linux-x64.AppImage"},
+              {"os":"xcode-27","suffix":"macos-arm64.dmg"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -110,5 +112,5 @@ jobs:
         run: |
           mkdir -p src-tauri/target/release/bundle/dmg
           mv "$INSTALLER" src-tauri/target/release/bundle/dmg/
-          bash scripts/release/smoke-macos.sh
+          EXPECTED_MACOS_MAJOR="${{ inputs.macos_only && 15 || 27 }}" bash scripts/release/smoke-macos.sh
           node scripts/release/test-installed.mjs
