@@ -2,7 +2,7 @@
 set -euo pipefail
 
 macos_version="$(sw_vers -productVersion)"
-[[ "$macos_version" == 27.* && "$(uname -m)" == arm64 ]]
+[[ "$macos_version" == "${EXPECTED_MACOS_MAJOR:-27}".* && "$(uname -m)" == arm64 ]]
 echo "Checking Horizon on macOS $macos_version (Apple Silicon)"
 
 scratch="$(mktemp -d "$RUNNER_TEMP/horizon-macos-smoke.XXXXXX")"
