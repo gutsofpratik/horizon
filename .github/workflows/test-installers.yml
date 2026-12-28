@@ -1,0 +1,114 @@
+name: Test published Horizon installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Horizon tag
+        required: true
+        default: v2.0.2
+  workflow_run:
+    workflows: [Build and publish Horizon desktop]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            suffix: windows-x64-setup.exe
+          - os: ubuntu-24.04
+            suffix: linux-x64.deb
+          - os: ubuntu-24.04
+            suffix: linux-x64.AppImage
+          - os: xcode-27
+            suffix: macos-arm64.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      SUFFIX: ${{ matrix.suffix }}
+      RELEASE_TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download published installer and verify SHA-256
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="Horizon-${RELEASE_TAG#v}-$SUFFIX"
+          gh release download "$RELEASE_TAG" -p "$file" -p SHA256SUMS.txt
+          node --input-type=module - "$file" <<'JS'
+          import {createHash} from 'node:crypto';
+          import {readFileSync,createReadStream} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const file=process.argv[2];
+          const hash=createHash('sha256');
+          for await(const chunk of createReadStream(file)) hash.update(chunk);
+          const digest=hash.digest('hex');
+          assert.ok(readFileSync('SHA256SUMS.txt','utf8').split(/\r?\n/).includes(digest+'  '+file));
+          console.log(file,digest);
+          JS
+          echo "INSTALLER=$file" >> "$GITHUB_ENV"
+      - name: Install Windows setup and open the installed desktop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup=Start-Process -FilePath (Resolve-Path $env:INSTALLER).Path -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Horizon\Horizon.exe'
+          $desktop=Start-Process -FilePath $exe -PassThru
+          node scripts/release/test-installed.mjs
+          if ($LASTEXITCODE) { throw 'Desktop backend failed' }
+          for ($i=0; $i -lt 60; $i++) {
+            $desktop.Refresh()
+            if ($desktop.HasExited) { throw 'Horizon exited' }
+            if ($desktop.MainWindowHandle -ne 0 -and $desktop.Responding) { break }
+            Start-Sleep 1
+          }
+          if (!$desktop.MainWindowHandle -or !$desktop.Responding) { throw 'No responding Horizon window' }
+          "Windows installer opened a responsive desktop window." >> $env:GITHUB_STEP_SUMMARY
+      - name: Install and launch Linux desktop under Xvfb
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          GDK_BACKEND: x11
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool dbus-x11 libfuse2t64 libwebkit2gtk-4.1-0 libayatana-appindicator3-1
+          if [[ "$SUFFIX" == *.deb ]]; then
+            dpkg-deb -f "$INSTALLER" Version | grep -Fx "${RELEASE_TAG#v}"
+            sudo apt-get install -y "./$INSTALLER"
+            exe=/usr/bin/claude-local-desktop
+          else
+            chmod +x "$INSTALLER"
+            exe="./$INSTALLER"
+          fi
+          xvfb-run -a dbus-run-session -- bash -eu -c '
+            "$1" &
+            pid=$!
+            node scripts/release/test-installed.mjs
+            timeout 60 xdotool search --sync --onlyvisible --name "Horizon"
+            kill -0 "$pid"
+          ' bash "$exe"
+          echo "$SUFFIX opened a visible window on Ubuntu." >> "$GITHUB_STEP_SUMMARY"
+      - name: Mount public DMG, install and launch on Apple Silicon
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p src-tauri/target/release/bundle/dmg
+          mv "$INSTALLER" src-tauri/target/release/bundle/dmg/
+          bash scripts/release/smoke-macos.sh
+          node scripts/release/test-installed.mjs
