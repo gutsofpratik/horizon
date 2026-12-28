@@ -1,11 +1,13 @@
 # Horizon CLI
 
-Run Horizon Code in your terminal with Node.js 22 or newer and a local model with tool calling. The npm package bundles the engine for Windows x64 and Linux x64 (Ubuntu 24.04 baseline). On Apple silicon, install [Horizon](https://github.com/gutsofpratik/horizon/releases/tag/v2.0.2) in `/Applications` or point `HORIZON_HARNESS` to a standalone build.
+Run Horizon Code in your terminal with Node.js 22 or newer and a local model with tool calling. The package bundles the native engine for Windows x64, Linux x64 (Ubuntu 24.04 baseline) and macOS on Apple silicon. The desktop app is optional.
 
 ## Install
 
+Download [horizon-cli.tgz](https://github.com/gutsofpratik/horizon/releases/download/cli-v0.1.0/horizon-cli.tgz) and open a terminal in the download folder. The [release page](https://github.com/gutsofpratik/horizon/releases/tag/cli-v0.1.0) includes the SHA-256 checksum.
+
 ```sh
-npm install -g @mindofpratik/horizon-cli
+npm install -g ./horizon-cli.tgz
 horizon --help
 ```
 
@@ -46,4 +48,4 @@ In chat, use `/new` for a fresh conversation, `/help` for usage, or `/exit` to q
 
 From the repository root, run `cargo build --locked --release --manifest-path harness/Cargo.toml`. Set `HORIZON_HARNESS` to the absolute path of the compiled executable in `harness/target/release`, then run `npm --prefix cli test` and `node cli/src/horizon.mjs --help`.
 
-To release, update the package version and install URL, then push a matching `cli-vX.Y.Z` tag. The CLI workflow builds and tests each platform, publishes the package to GitHub Packages and attaches the same archive and checksum to a separate CLI release.
+To release, update the package version and install URL, then push a matching `cli-vX.Y.Z` tag. The CLI workflow builds and tests each platform, publishes the package to GitHub Packages and attaches the same archive and checksum to a separate CLI release. Public npm releases use the `@mindofpratik` scope and require a separate publish from the authenticated maintainer account.

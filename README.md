@@ -146,6 +146,7 @@ Open the saved summary, compare one customer’s total with the CSV, and ask Hor
 | Use case | Where to start |
 | --- | --- |
 | Coding in a local repository | [48-tool harness catalog](docs/TOOL_CATALOG.md) and the [Rust harness README](harness/README.md) |
+| Run Horizon Code in a terminal | [Horizon CLI installation and model setup](cli/README.md) |
 | Use Horizon tools from another AI client | [GitHub package](https://github.com/gutsofpratik/horizon/pkgs/npm/horizon-tools) · [MCP setup guide](https://github.com/gutsofpratik/Horizon-Tools#readme) |
 | Word, Excel, PowerPoint, and PDF | [GenOffice and runtime integrations](docs/HORIZON_RUNTIME_INTEGRATIONS.md) |
 | Models, providers, and assistants | [Generated ecosystem inventory](docs/inventory/ecosystem.json) |
