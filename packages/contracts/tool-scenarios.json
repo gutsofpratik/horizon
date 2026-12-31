@@ -3527,15 +3527,6 @@
       ]
     },
     {
-      "name": "web_search_news",
-      "schema_hash": "34597039c4960bf83df7131bf0e3995ea03405b2439a62bc7c69e67f780278ee",
-      "disposition": "unverified",
-      "evidence_kind": "code-contract",
-      "fixtures": [
-        "advanced-tool-services.test.ts"
-      ]
-    },
-    {
       "name": "web_search_images",
       "schema_hash": "34597039c4960bf83df7131bf0e3995ea03405b2439a62bc7c69e67f780278ee",
       "disposition": "unverified",
@@ -4230,7 +4221,7 @@
     },
     {
       "name": "web",
-      "schema_hash": "48e172734f1e8c1b62564ce6efebf26397c8efae031dd779649daaafd7911284",
+      "schema_hash": "0ae00fbc1f7e07b47cdcab14564931f611edf7e233638a14c23eb352f4c7d5d9",
       "disposition": "category",
       "members": [
         "web_parse_html",
@@ -4245,7 +4236,6 @@
         "web_download_resource",
         "web_compare_sources",
         "web_download_file",
-        "web_search_news",
         "web_search_images",
         "web_crawl"
       ]
